@@ -149,14 +149,16 @@ export const register = (game: Game): void => {
       })
     ),
     // A city taken takes its tiles to its new player: the old player's cities stop working them, and it stops working
-    //  any of theirs.
+    //  any of theirs. First, before a set's rules give its citizens tiles to work, so they can take the ones freed.
     new Captured(
       'culture:city/captured/territory',
+      new High(),
       new Effect((): void => releaseHeldTiles())
     ),
     // And so does one that changes hands otherwise, in a civil war.
     new Transferred(
       'culture:city/transferred/territory',
+      new High(),
       new Effect((): void => releaseHeldTiles())
     ),
     // At the start of each of their turns, each of a player's cities buys a tile with its culture, if it has enough.
@@ -165,7 +167,13 @@ export const register = (game: Game): void => {
       new Effect((player: Player): void => {
         const cities = game.cities.getByPlayer(player);
 
-        cities.forEach((city) => ensureFounded(city));
+        // Every player's standing cities, not only this player's (the registry keeps those destroyed): a city of a
+        //  save made before Culture was ticked holds nothing yet, and its tiles would otherwise be released below,
+        //  as no one's.
+        game.cities
+          .entries()
+          .filter((city) => !city.destroyed())
+          .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
         // However a tile came to be held by another player, none of theirs stays worked by these cities.
         releaseHeldTiles();

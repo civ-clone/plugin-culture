@@ -81,6 +81,13 @@ PACKAGES.forEach((name) => {
     text = fs.readFileSync(manifest, 'utf8'),
     line = /\n\s*"core-territory",(?=\n)/;
 
+  if (!line.test(text) && text.includes('"core-territory"')) {
+    process.stderr.write(
+      "core-territory is in the checkout's `excludes` in a form this can't take out: the add-on won't load\n"
+    );
+    process.exit(2);
+  }
+
   if (line.test(text)) {
     fs.writeFileSync(manifest, text.replace(line, ''));
     process.stdout.write(

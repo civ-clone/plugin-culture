@@ -12,6 +12,7 @@ import Tileset from '@civ-clone/core-world/Tileset';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import CityCreated from '@civ-clone/core-city/Rules/Created';
 import Effect from '@civ-clone/core-rule/Effect';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import WorkedTile from '@civ-clone/core-city/WorkedTile';
 import World from '@civ-clone/core-world/World';
 import { canGrow } from '../registerRules';
@@ -236,5 +237,49 @@ describe('culture: borders', (): void => {
 
     expect(owners.ownerOf(tile)).to.equal(second);
     expect(game.workedTiles.getByTile(tile)).to.equal(null);
+  });
+
+  it("should free a city's tiles from the old player's cities before a set's rules, registered first, give its new player's citizens tiles", async (): Promise<void> => {
+    const game = new Game(),
+      seen: boolean[] = [];
+
+    // As a set's `reassign-workers` rule is: registered before the add-on's, at the default priority.
+    game.rules.register(
+      new Transferred(
+        'culture-test:city/transferred/work',
+        new Effect((city: City): void => {
+          seen.push(game.workedTiles.getByTile(world.get(4, 5)) === null);
+        })
+      )
+    );
+    register(game);
+
+    const world = await new World(
+        new PlainsGenerator(12, 12),
+        game.rules,
+        game.landMasses
+      ).build(),
+      [first, second] = [new Player(game.rules), new Player(game.rules)],
+      addCity = (tile: Tile): City => {
+        const city = new City(
+          first,
+          tile,
+          'City',
+          game.rules,
+          game.workedTiles
+        );
+
+        game.cities.register(city);
+
+        return city;
+      },
+      lost = addCity(world.get(3, 5)),
+      kept = addCity(world.get(6, 5));
+
+    game.workedTiles.register(new WorkedTile(world.get(4, 5), kept));
+
+    lost.transfer(second);
+
+    expect(seen).to.deep.equal([true]);
   });
 });
