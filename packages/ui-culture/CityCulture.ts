@@ -5,7 +5,7 @@ import { t } from 'i18next';
 type CityCulture = {
   stored: number;
   cost: number;
-  next: { x: number; y: number } | null;
+  canGrow: boolean;
 };
 
 const cultureOf = (city: object): CityCulture | null => {
@@ -45,7 +45,7 @@ export const cityCultureSection: CitySection = {
       count: Array.isArray(territory) ? territory.length : 0,
     });
     next.textContent =
-      culture.next === null
+      culture.canGrow === false
         ? t('City.culture.noTile')
         : t('City.culture.nextTile', {
             stored: culture.stored,

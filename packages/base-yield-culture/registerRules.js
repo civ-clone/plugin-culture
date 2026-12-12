@@ -55,8 +55,8 @@ const register = (game) => {
     game.rules.register(new TurnStart_1.default('base-yield-culture:player/turn-start/process-culture', new Effect_1.default((player) => (0, processCityYields_1.default)(player, [Culture_1.default], game.cities, game.rules))), new ProcessYield_1.default('base-yield-culture:city/process-yield/culture', new Criterion_1.default((cityYield) => cityYield instanceof Culture_1.default), new Effect_1.default((cityYield, city) => game.extension(CultureStore_1.cultureStores).forCity(city).add(cityYield.value()))), 
     // A city gone keeps no culture.
     new Destroyed_1.default('base-yield-culture:city/destroyed/store', new Effect_1.default((city) => {
-        const stores = game.extension(CultureStore_1.cultureStores), store = stores.entries().find((entry) => entry.city() === city);
-        if (store !== undefined) {
+        const stores = game.extension(CultureStore_1.cultureStores), store = stores.getByCity(city);
+        if (store !== null) {
             stores.unregister(store);
         }
     })));

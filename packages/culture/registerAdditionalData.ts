@@ -7,7 +7,7 @@ import City from '@civ-clone/core-city/City';
 import Game from '@civ-clone/core-game/Game';
 import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
-import { nextTile } from './lib/borders';
+import { canGrow } from './registerRules';
 import { tileCost } from './numbers';
 
 /** A city's culture, as a client shows it. */
@@ -16,8 +16,8 @@ export type CityCulture = {
   stored: number;
   /** What its next tile costs. */
   cost: number;
-  /** Where its next tile is, if it has one to grow into. */
-  next: { x: number; y: number } | null;
+  /** Whether it has a tile left to grow into, as of the start of its player's turn. */
+  canGrow: boolean;
 };
 
 /** A city's culture, as a client shows it. */
@@ -25,16 +25,13 @@ export const cityCulture = (
   city: City,
   game: Game = defaultGame
 ): CityCulture => {
-  const store = game
-      .extension(cultureStores)
-      .entries()
-      .find((entry) => entry.city() === city),
-    next = nextTile(game, city);
+  const store = game.extension(cultureStores).getByCity(city);
 
   return {
     stored: store?.value() ?? 0,
     cost: tileCost(store?.spentOn() ?? 0),
-    next: next === null ? null : { x: next.x(), y: next.y() },
+    // Before its first turn, a city has room: it has just been founded.
+    canGrow: canGrow(city, game) ?? true,
   };
 };
 

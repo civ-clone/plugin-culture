@@ -1,0 +1,154 @@
+import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
+import City from '@civ-clone/core-city/City';
+import Game from '@civ-clone/core-game/Game';
+import Generator from '@civ-clone/core-world-generator/Generator';
+import { Land } from '@civ-clone/core-terrain/Types';
+import Player from '@civ-clone/core-player/Player';
+import Terrain from '@civ-clone/core-terrain/Terrain';
+import Tile from '@civ-clone/core-world/Tile';
+import Tiles from '@civ-clone/core-city/Rules/Tiles';
+import Tileset from '@civ-clone/core-world/Tileset';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import Effect from '@civ-clone/core-rule/Effect';
+import WorkedTile from '@civ-clone/core-city/WorkedTile';
+import World from '@civ-clone/core-world/World';
+import { canGrow } from '../registerRules';
+import { expect } from 'chai';
+import register from '../registerRules';
+import { tileCost } from '../numbers';
+import { tileOwners } from '@civ-clone/core-territory/TileOwner';
+
+class Plains extends Land {}
+
+// A world of plains, `size` tiles a side.
+class PlainsGenerator extends Generator {
+  async generate(): Promise<Terrain[]> {
+    return new Array(this.height() * this.width())
+      .fill(0)
+      .map((): Terrain => new Plains());
+  }
+}
+
+const setUp = async () => {
+  const game = new Game();
+
+  register(game);
+  // The area a city can work: its tile and the two rings round it.
+  game.rules.register(
+    new Tiles(
+      'culture-test:city/tiles',
+      new Effect((city: City): Tileset => city.tile().getSurroundingArea(2))
+    )
+  );
+
+  const world = await new World(
+      new PlainsGenerator(12, 12),
+      game.rules,
+      game.landMasses
+    ).build(),
+    [first, second] = [new Player(game.rules), new Player(game.rules)],
+    addCity = (tile: Tile, owner: Player): City => {
+      const city = new City(owner, tile, 'City', game.rules, game.workedTiles);
+
+      game.cities.register(city);
+
+      return city;
+    },
+    owners = game.extension(tileOwners),
+    turnStart = (player: Player): void => {
+      game.rules.process(TurnStart, player);
+    };
+
+  return { game, world, first, second, addCity, owners, turnStart };
+};
+
+describe('culture: borders', (): void => {
+  it('should give a city its own tile and those beside it as it is founded', async (): Promise<void> => {
+    const { world, first, addCity, owners } = await setUp(),
+      tile = world.get(5, 5),
+      city = addCity(tile, first);
+
+    expect(owners.cityOf(tile)).to.equal(city);
+    expect(owners.tilesOf(city)).to.have.length(
+      1 + tile.getNeighbours().length
+    );
+    tile
+      .getNeighbours()
+      .forEach((neighbour) =>
+        expect(owners.ownerOf(neighbour)).to.equal(first)
+      );
+  });
+
+  it("should leave another player's tiles to them, and stop their cities working them", async (): Promise<void> => {
+    const { game, world, first, second, addCity, owners } = await setUp(),
+      mine = addCity(world.get(3, 5), first),
+      theirs = addCity(world.get(5, 5), second),
+      // Beside both: held by the first founded.
+      between = world.get(4, 5);
+
+    expect(owners.cityOf(between)).to.equal(mine);
+    expect(game.workedTiles.tileCanBeWorkedBy(between, theirs)).to.equal(false);
+    expect(game.workedTiles.tileCanBeWorkedBy(between, mine)).to.equal(true);
+    // Unheld: anyone's.
+    expect(
+      game.workedTiles.tileCanBeWorkedBy(world.get(9, 9), theirs)
+    ).to.equal(true);
+  });
+
+  it('should buy the next tile beside its borders once its culture covers it, one a turn', async (): Promise<void> => {
+    const { game, world, first, addCity, owners, turnStart } = await setUp(),
+      city = addCity(world.get(5, 5), first),
+      held = owners.tilesOf(city).length,
+      store = game.extension(cultureStores).forCity(city);
+
+    store.add(tileCost(0) - 1);
+    turnStart(first);
+
+    expect(owners.tilesOf(city)).to.have.length(held);
+
+    store.add(1 + tileCost(1) + tileCost(2));
+    turnStart(first);
+
+    expect(owners.tilesOf(city)).to.have.length(held + 1);
+    expect(store.spentOn()).to.equal(1);
+    expect(store.value()).to.equal(tileCost(1) + tileCost(2));
+
+    const [bought] = owners.tilesOf(city).slice(-1);
+
+    expect(world.get(5, 5).distanceFrom(bought)).to.equal(2);
+    expect(
+      owners
+        .tilesOf(city)
+        .slice(0, -1)
+        .some((tile) => tile.isNeighbourOf(bought))
+    ).to.equal(true);
+    expect(canGrow(city, game)).to.equal(true);
+  });
+
+  it('should release what a destroyed city held', async (): Promise<void> => {
+    const { world, first, addCity, owners } = await setUp(),
+      city = addCity(world.get(5, 5), first);
+
+    city.destroy();
+
+    expect(owners.tilesOf(city)).to.eql([]);
+    expect(owners.entries()).to.eql([]);
+  });
+
+  it("should move a city's tiles with it when it changes hands, and stop the old player's cities working them", async (): Promise<void> => {
+    const { game, world, first, second, addCity, owners } = await setUp(),
+      lost = addCity(world.get(3, 5), first),
+      kept = addCity(world.get(6, 5), first),
+      // Held by the city lost, worked by the one kept, as a player may.
+      tile = world.get(4, 5);
+
+    expect(owners.cityOf(tile)).to.equal(lost);
+
+    game.workedTiles.register(new WorkedTile(tile, kept));
+
+    lost.transfer(second);
+
+    expect(owners.ownerOf(tile)).to.equal(second);
+    expect(game.workedTiles.getByTile(tile)).to.equal(null);
+  });
+});

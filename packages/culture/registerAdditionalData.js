@@ -9,19 +9,17 @@ const AdditionalData_1 = __importDefault(require("@civ-clone/core-data-object/Ad
 const City_1 = __importDefault(require("@civ-clone/core-city/City"));
 const CultureStore_1 = require("@civ-clone/base-yield-culture/CultureStore");
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
-const borders_1 = require("./lib/borders");
+const registerRules_1 = require("./registerRules");
 const numbers_1 = require("./numbers");
 /** A city's culture, as a client shows it. */
 const cityCulture = (city, game = defaultGame_1.defaultGame) => {
-    var _a, _b;
-    const store = game
-        .extension(CultureStore_1.cultureStores)
-        .entries()
-        .find((entry) => entry.city() === city), next = (0, borders_1.nextTile)(game, city);
+    var _a, _b, _c;
+    const store = game.extension(CultureStore_1.cultureStores).getByCity(city);
     return {
         stored: (_a = store === null || store === void 0 ? void 0 : store.value()) !== null && _a !== void 0 ? _a : 0,
         cost: (0, numbers_1.tileCost)((_b = store === null || store === void 0 ? void 0 : store.spentOn()) !== null && _b !== void 0 ? _b : 0),
-        next: next === null ? null : { x: next.x(), y: next.y() },
+        // Before its first turn, a city has room: it has just been founded.
+        canGrow: (_c = (0, registerRules_1.canGrow)(city, game)) !== null && _c !== void 0 ? _c : true,
     };
 };
 exports.cityCulture = cityCulture;
