@@ -19,9 +19,10 @@ i18next.addResources('en', 'default', {
   //  descriptions. Religion says it the same way.
   'Civilopedia.effect.city_yield': '+{{value, number}} {{yield}} a turn',
   'City.culture.title': 'Culture',
-  'City.culture.tiles_one': 'Holds {{count}} tile',
-  'City.culture.tiles_other': 'Holds {{count}} tiles',
-  'City.culture.nextTile': 'Next tile: {{stored}} of {{cost}} culture',
+  'City.culture.tiles_one': 'Holds {{count, number}} tile',
+  'City.culture.tiles_other': 'Holds {{count, number}} tiles',
+  'City.culture.nextTile':
+    'Next tile: {{stored, number}} of {{cost, number}} culture',
   'City.culture.noTile': 'No tile left to grow into',
   'Civilopedia.name.Culture': 'Culture',
   'Civilopedia.text.Culture':
