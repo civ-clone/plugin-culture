@@ -13,6 +13,7 @@ import { found, nextTile } from './lib/borders';
 import BuildMonument from './Strategies/BuildMonument';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
+import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import Cathedral from '@civ-clone/base-city-improvement-cathedral/Cathedral';
 import City from '@civ-clone/core-city/City';
@@ -26,6 +27,7 @@ import Culture from '@civ-clone/base-yield-culture/Culture';
 import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
+import { High } from '@civ-clone/core-rule/Priorities';
 import Monument from '@civ-clone/base-city-improvement-monument/Monument';
 import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import Player from '@civ-clone/core-player/Player';
@@ -76,20 +78,17 @@ export const register = (game: Game): void => {
           value,
         })
       ),
-    // Every tile worked by a city of a player other than the one holding it, other than a city's own, stops being
-    //  worked, and its city chooses another, as one a rival's unit stands on does.
+    // Every tile worked by a city whose player doesn't hold it, other than a city's own, stops being worked, and its
+    //  city chooses another, as one a rival's unit stands on does: a city works only its player's territory, as in
+    //  Civilization V.
     releaseHeldTiles = (): void =>
       game.workedTiles
         .entries()
-        .filter((workedTile): boolean => {
-          const holder = owners.ownerOf(workedTile.tile());
-
-          return (
-            holder !== null &&
+        .filter(
+          (workedTile): boolean =>
             workedTile.tile() !== workedTile.city().tile() &&
-            holder !== workedTile.city().player()
-          );
-        })
+            owners.ownerOf(workedTile.tile()) !== workedTile.city().player()
+        )
         .forEach((workedTile): void => {
           game.workedTiles.unregister(workedTile);
 
@@ -131,9 +130,11 @@ export const register = (game: Game): void => {
   game.classes.register(Monument);
 
   game.rules.register(
-    // A city holds its own tile and those beside it as it is founded.
+    // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
+    //  tile to work, which it may only take from the city's territory.
     new CityCreated(
       'culture:city/created/territory',
+      new High(),
       new Effect((city: City): void => {
         found(game, city);
         releaseHeldTiles();
@@ -148,14 +149,16 @@ export const register = (game: Game): void => {
       })
     ),
     // A city taken takes its tiles to its new player: the old player's cities stop working them, and it stops working
-    //  any of theirs.
+    //  any of theirs. First, before a set's rules give its citizens tiles to work, so they can take the ones freed.
     new Captured(
       'culture:city/captured/territory',
+      new High(),
       new Effect((): void => releaseHeldTiles())
     ),
     // And so does one that changes hands otherwise, in a civil war.
     new Transferred(
       'culture:city/transferred/territory',
+      new High(),
       new Effect((): void => releaseHeldTiles())
     ),
     // At the start of each of their turns, each of a player's cities buys a tile with its culture, if it has enough.
@@ -164,7 +167,13 @@ export const register = (game: Game): void => {
       new Effect((player: Player): void => {
         const cities = game.cities.getByPlayer(player);
 
-        cities.forEach((city) => ensureFounded(city));
+        // Every player's standing cities, not only this player's (the registry keeps those destroyed): a city of a
+        //  save made before Culture was ticked holds nothing yet, and its tiles would otherwise be released below,
+        //  as no one's.
+        game.cities
+          .entries()
+          .filter((city) => !city.destroyed())
+          .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
         // However a tile came to be held by another player, none of theirs stays worked by these cities.
         releaseHeldTiles();
@@ -173,13 +182,23 @@ export const register = (game: Game): void => {
         );
       })
     ),
-    // A tile another player holds can't be worked.
+    // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
     new CanBeWorked(
       'culture:city/can-be-worked/territory',
-      new Effect((tile: Tile, city: City): boolean => {
+      new Effect(
+        (tile: Tile, city: City): boolean =>
+          tile === city.tile() || owners.ownerOf(tile) === city.player()
+      )
+    ),
+
+    // No city is founded on a tile another player holds (civ-clone/web-renderer#1973): Settlers, a hut's tribe, and the
+    //  computer players' choice of site all ask.
+    new CanFoundCity(
+      'culture:city/can-found-city/territory',
+      new Effect((tile: Tile, player: Player): boolean => {
         const holder = owners.ownerOf(tile);
 
-        return holder === null || holder === city.player();
+        return holder === null || holder === player;
       })
     ),
 

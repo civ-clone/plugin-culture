@@ -24,7 +24,7 @@
   "peerDependencies": {
     "@civ-clone/base-city-improvement-monument": "^0.1.0",
     "@civ-clone/base-yield-culture": "^0.1.0",
-    "@civ-clone/core-territory": "^0.1.0",
+    "@civ-clone/core-territory": "^0.1.1",
     "@civ-clone/culture": "^0.1.0",
     "@civ-clone/ui-assets": "*",
     "@civ-clone/ui-city": "*",

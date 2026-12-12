@@ -9,6 +9,7 @@ const borders_1 = require("./lib/borders");
 const BuildMonument_1 = __importDefault(require("./Strategies/BuildMonument"));
 const BuildPriority_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildPriority"));
 const CanBeWorked_1 = __importDefault(require("@civ-clone/core-city/Rules/CanBeWorked"));
+const CanFoundCity_1 = __importDefault(require("@civ-clone/core-city/Rules/CanFoundCity"));
 const Captured_1 = __importDefault(require("@civ-clone/core-city/Rules/Captured"));
 const Cathedral_1 = __importDefault(require("@civ-clone/base-city-improvement-cathedral/Cathedral"));
 const Created_1 = __importDefault(require("@civ-clone/core-city/Rules/Created"));
@@ -18,6 +19,7 @@ const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const Culture_1 = __importDefault(require("@civ-clone/base-yield-culture/Culture"));
 const Description_1 = __importDefault(require("@civ-clone/core-rule/Description"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
+const Priorities_1 = require("@civ-clone/core-rule/Priorities");
 const Monument_1 = __importDefault(require("@civ-clone/base-city-improvement-monument/Monument"));
 const Palace_1 = __importDefault(require("@civ-clone/base-city-improvement-palace/Palace"));
 const Temple_1 = __importDefault(require("@civ-clone/base-city-improvement-temple/Temple"));
@@ -48,16 +50,13 @@ const register = (game) => {
         yield: Culture_1.default,
         value,
     })), 
-    // Every tile worked by a city of a player other than the one holding it, other than a city's own, stops being
-    //  worked, and its city chooses another, as one a rival's unit stands on does.
+    // Every tile worked by a city whose player doesn't hold it, other than a city's own, stops being worked, and its
+    //  city chooses another, as one a rival's unit stands on does: a city works only its player's territory, as in
+    //  Civilization V.
     releaseHeldTiles = () => game.workedTiles
         .entries()
-        .filter((workedTile) => {
-        const holder = owners.ownerOf(workedTile.tile());
-        return (holder !== null &&
-            workedTile.tile() !== workedTile.city().tile() &&
-            holder !== workedTile.city().player());
-    })
+        .filter((workedTile) => workedTile.tile() !== workedTile.city().tile() &&
+        owners.ownerOf(workedTile.tile()) !== workedTile.city().player())
         .forEach((workedTile) => {
         game.workedTiles.unregister(workedTile);
         game.rules.process(TileReassigned_1.default, workedTile.city(), workedTile.tile());
@@ -87,8 +86,9 @@ const register = (game) => {
     game.availableCityBuildItems.register(Monument_1.default);
     game.classes.register(Monument_1.default);
     game.rules.register(
-    // A city holds its own tile and those beside it as it is founded.
-    new Created_1.default('culture:city/created/territory', new Effect_1.default((city) => {
+    // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
+    //  tile to work, which it may only take from the city's territory.
+    new Created_1.default('culture:city/created/territory', new Priorities_1.High(), new Effect_1.default((city) => {
         (0, borders_1.found)(game, city);
         releaseHeldTiles();
     })), 
@@ -98,23 +98,32 @@ const register = (game) => {
         canGrow.delete(city);
     })), 
     // A city taken takes its tiles to its new player: the old player's cities stop working them, and it stops working
-    //  any of theirs.
-    new Captured_1.default('culture:city/captured/territory', new Effect_1.default(() => releaseHeldTiles())), 
+    //  any of theirs. First, before a set's rules give its citizens tiles to work, so they can take the ones freed.
+    new Captured_1.default('culture:city/captured/territory', new Priorities_1.High(), new Effect_1.default(() => releaseHeldTiles())), 
     // And so does one that changes hands otherwise, in a civil war.
-    new Transferred_1.default('culture:city/transferred/territory', new Effect_1.default(() => releaseHeldTiles())), 
+    new Transferred_1.default('culture:city/transferred/territory', new Priorities_1.High(), new Effect_1.default(() => releaseHeldTiles())), 
     // At the start of each of their turns, each of a player's cities buys a tile with its culture, if it has enough.
     new TurnStart_1.default('culture:player/turn-start/borders', new Effect_1.default((player) => {
         const cities = game.cities.getByPlayer(player);
-        cities.forEach((city) => ensureFounded(city));
+        // Every player's standing cities, not only this player's (the registry keeps those destroyed): a city of a
+        //  save made before Culture was ticked holds nothing yet, and its tiles would otherwise be released below,
+        //  as no one's.
+        game.cities
+            .entries()
+            .filter((city) => !city.destroyed())
+            .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
         // However a tile came to be held by another player, none of theirs stays worked by these cities.
         releaseHeldTiles();
         cities.forEach((city) => canGrow.set(city, (0, borders_1.nextTile)(game, city) !== null));
     })), 
-    // A tile another player holds can't be worked.
-    new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => {
+    // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
+    new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => tile === city.tile() || owners.ownerOf(tile) === city.player())), 
+    // No city is founded on a tile another player holds (civ-clone/web-renderer#1973): Settlers, a hut's tribe, and the
+    //  computer players' choice of site all ask.
+    new CanFoundCity_1.default('culture:city/can-found-city/territory', new Effect_1.default((tile, player) => {
         const holder = owners.ownerOf(tile);
-        return holder === null || holder === city.player();
+        return holder === null || holder === player;
     })), 
     // The Monument: any city can build it.
     ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), new BuildPriority_1.default('culture:city/build-priority/monument', new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Monument_1.default &&

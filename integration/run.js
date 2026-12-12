@@ -73,6 +73,29 @@ PACKAGES.forEach((name) => {
   });
 });
 
+// Until web-renderer offers Culture, it leaves core-territory out (`excludes`): installed as the sets' rules' import, and
+//  loaded by no set. The add-on needs it loaded, so a checkout it is copied into has that one line taken out of its
+//  `package.json`, and nothing else changed. It stays out, for a build made after this: restore that line to undo it.
+{
+  const manifest = path.join(webRenderer, 'package.json'),
+    text = fs.readFileSync(manifest, 'utf8'),
+    line = /\n\s*"core-territory",(?=\n)/;
+
+  if (!line.test(text) && text.includes('"core-territory"')) {
+    process.stderr.write(
+      "core-territory is in the checkout's `excludes` in a form this can't take out: the add-on won't load\n"
+    );
+    process.exit(2);
+  }
+
+  if (line.test(text)) {
+    fs.writeFileSync(manifest, text.replace(line, ''));
+    process.stdout.write(
+      "core-territory taken off the checkout's `excludes`, so the add-on can load it\n"
+    );
+  }
+}
+
 ['buildPluginList.js', 'buildTranslationList.js'].forEach((script) =>
   execFileSync(process.execPath, [script], {
     cwd: webRenderer,
@@ -152,6 +175,8 @@ const sound = (result) =>
   result.culture.homeless === 0 &&
   result.culture.heldByGone === 0 &&
   result.culture.workedAcross === 0 &&
+  result.culture.workedUnheld === 0 &&
+  result.borders.trespasses.length === 0 &&
   result.culture.grown > 0;
 
 const checks = [
@@ -180,6 +205,11 @@ const checks = [
     "no city works a tile another player holds, other than a city's own",
     culture.workedAcross,
     0,
+  ],
+  [
+    "no city works a tile its player doesn't hold, other than its own, after playing or after a load",
+    [culture.workedUnheld, loaded.later.workedUnheld],
+    [0, 0],
   ],
   [
     'cities buy tiles with culture, and Monuments are built',
@@ -253,6 +283,28 @@ const checks = [
       ]),
 ];
 
+checks.push([
+  "no unit that fights walks into a treaty partner's borders and keeps the treaty",
+  ticked.borders.trespasses,
+  [],
+]);
+
+// Culture against the same world without it (both games start from one seed): how far the players spread and grew.
+//  Reported, not checked: a fall is for tuning, unless it's large.
+const spread = {
+  without: plain.standing,
+  with: ticked.standing,
+};
+
+checks.push([
+  'with Culture the players found at least two thirds as many cities, and grow them at least two thirds as large, as without it',
+  [
+    ticked.standing.cities >= (plain.standing.cities * 2) / 3,
+    ticked.standing.size >= (plain.standing.size * 2) / 3,
+  ],
+  [true, true],
+]);
+
 let failed = 0;
 
 checks.forEach(([label, actual, expected]) => {
@@ -274,6 +326,12 @@ const tilesHeld = Object.values(culture.territory).reduce(
   0
 );
 
+process.stdout.write(
+  `\nBorders: ${ticked.borders.walkedOut} moves out of a partner's land; ${ticked.borders.inPartnersLand} fighting units left standing in one at the end\n`
+);
+process.stdout.write(
+  `\nWithout Culture: ${spread.without.cities} cities, total size ${spread.without.size}, largest ${spread.without.largest}, ${spread.without.settlers} Settlers left; with it: ${spread.with.cities} cities, total size ${spread.with.size}, largest ${spread.with.largest}, ${spread.with.settlers} Settlers left\n`
+);
 process.stdout.write(
   `\n${failed === 0 ? 'PASS' : 'FAIL'} culture in web-renderer (${
     checks.length - failed
