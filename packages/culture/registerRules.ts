@@ -13,6 +13,7 @@ import { found, nextTile } from './lib/borders';
 import BuildMonument from './Strategies/BuildMonument';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
+import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import Cathedral from '@civ-clone/base-city-improvement-cathedral/Cathedral';
 import City from '@civ-clone/core-city/City';
@@ -177,6 +178,17 @@ export const register = (game: Game): void => {
         (tile: Tile, city: City): boolean =>
           tile === city.tile() || owners.ownerOf(tile) === city.player()
       )
+    ),
+
+    // No city is founded on a tile another player holds (civ-clone/web-renderer#1973): Settlers, a hut's tribe, and the
+    //  computer players' choice of site all ask.
+    new CanFoundCity(
+      'culture:city/can-found-city/territory',
+      new Effect((tile: Tile, player: Player): boolean => {
+        const holder = owners.ownerOf(tile);
+
+        return holder === null || holder === player;
+      })
     ),
 
     // The Monument: any city can build it.

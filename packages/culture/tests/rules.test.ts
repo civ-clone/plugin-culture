@@ -1,6 +1,7 @@
 import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
 import City from '@civ-clone/core-city/City';
 import Game from '@civ-clone/core-game/Game';
+import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
 import Generator from '@civ-clone/core-world-generator/Generator';
 import { Land } from '@civ-clone/core-terrain/Types';
 import Player from '@civ-clone/core-player/Player';
@@ -125,6 +126,20 @@ describe('culture: borders', (): void => {
     turnStart(first);
 
     expect(game.workedTiles.getByTile(unheld)).to.equal(null);
+  });
+
+  it("should refuse a city on a tile another player holds, and allow one on a player's own or nobody's (civ-clone/web-renderer#1973)", async (): Promise<void> => {
+    const { game, world, first, second, addCity } = await setUp(),
+      mayFound = (tile: Tile, player: Player): boolean =>
+        game.rules
+          .process(CanFoundCity, tile, player)
+          .every((allowed: boolean): boolean => allowed);
+
+    addCity(world.get(5, 5), first);
+
+    expect(mayFound(world.get(5, 6), second)).to.equal(false);
+    expect(mayFound(world.get(5, 6), first)).to.equal(true);
+    expect(mayFound(world.get(5, 9), second)).to.equal(true);
   });
 
   it('should buy the next tile beside its borders once its culture covers it, one a turn', async (): Promise<void> => {

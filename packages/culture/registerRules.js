@@ -9,6 +9,7 @@ const borders_1 = require("./lib/borders");
 const BuildMonument_1 = __importDefault(require("./Strategies/BuildMonument"));
 const BuildPriority_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildPriority"));
 const CanBeWorked_1 = __importDefault(require("@civ-clone/core-city/Rules/CanBeWorked"));
+const CanFoundCity_1 = __importDefault(require("@civ-clone/core-city/Rules/CanFoundCity"));
 const Captured_1 = __importDefault(require("@civ-clone/core-city/Rules/Captured"));
 const Cathedral_1 = __importDefault(require("@civ-clone/base-city-improvement-cathedral/Cathedral"));
 const Created_1 = __importDefault(require("@civ-clone/core-city/Rules/Created"));
@@ -110,6 +111,12 @@ const register = (game) => {
     })), 
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
     new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => tile === city.tile() || owners.ownerOf(tile) === city.player())), 
+    // No city is founded on a tile another player holds (civ-clone/web-renderer#1973): Settlers, a hut's tribe, and the
+    //  computer players' choice of site all ask.
+    new CanFoundCity_1.default('culture:city/can-found-city/territory', new Effect_1.default((tile, player) => {
+        const holder = owners.ownerOf(tile);
+        return holder === null || holder === player;
+    })), 
     // The Monument: any city can build it.
     ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), new BuildPriority_1.default('culture:city/build-priority/monument', new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Monument_1.default &&
         game.cityGrowth.getByCity(cityBuild.city()).size() >=
