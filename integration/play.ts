@@ -7,7 +7,8 @@
 //   load-missing <file>  load <file> in a worker that doesn't have the add-on
 //
 // CULTURE_SET names the set (the default's otherwise), CULTURE_TURNS how long to play, CULTURE_ADD_ONS any other
-//  add-ons to tick with it, by id, separated by commas.
+//  add-ons to tick with it, by id, separated by commas, CULTURE_SEED the seed both random sources start from, so a
+//  game with Culture and one without start on the same world.
 import { readFileSync, writeFileSync } from 'fs';
 import Game from '@civ-clone/ui-worker-client/Game';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -17,11 +18,30 @@ import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import pluginSets from 'web-renderer/src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+import { instance as rng } from '@civ-clone/core-random';
 
 const [scenario, file] = process.argv.slice(2) as [string, string],
   TURNS = Number(process.env.CULTURE_TURNS ?? 100),
   SET = process.env.CULTURE_SET ?? pluginSets.default,
-  ALSO = (process.env.CULTURE_ADD_ONS ?? '').split(',').filter(Boolean);
+  ALSO = (process.env.CULTURE_ADD_ONS ?? '').split(',').filter(Boolean),
+  SEED = Number(process.env.CULTURE_SEED ?? 1);
+
+// Both random sources from the seed: the engine's, and `Math.random`, which some rules still read (mulberry32).
+rng.restore(SEED, 0);
+Math.random = (() => {
+  let state = SEED >>> 0;
+
+  return (): number => {
+    state = (state + 0x6d2b79f5) >>> 0;
+
+    let t = state;
+
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+})();
 
 let turns = 0;
 
@@ -217,6 +237,18 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
           owner.player() !== workedTile.city().player()
         );
       }).length,
+      // Tiles worked by a city whose player doesn't hold them, other than a city's own: a city works only its
+      //  player's territory.
+      workedUnheld: defaultGame.workedTiles.entries().filter((workedTile) => {
+        const owner = owners.find(
+          (candidate) => candidate.tile() === workedTile.tile()
+        );
+
+        return (
+          workedTile.tile() !== workedTile.city().tile() &&
+          (owner === undefined || owner.player() !== workedTile.city().player())
+        );
+      }).length,
       monuments: defaultGame.cityImprovements
         .entries()
         .filter(
@@ -260,6 +292,33 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
           )
         );
       })(),
+    };
+  },
+  // How the players are doing together, whatever is ticked: cities, their sizes, and the Settlers still standing, so a
+  //  game with Culture can be set beside one without on the same world.
+  standing = () => {
+    const cities = defaultGame.cities
+        .entries()
+        .filter((city) => !city.destroyed()),
+      settlers = defaultGame.units
+        .entries()
+        .filter(
+          (unit) =>
+            !unit.destroyed() &&
+            /^Settlers$/.test(typeNameOf(unit.constructor as never))
+        );
+
+    return {
+      cities: cities.length,
+      size: cities.reduce(
+        (sum, city) => sum + defaultGame.cityGrowth.getByCity(city).size(),
+        0
+      ),
+      largest: Math.max(
+        0,
+        ...cities.map((city) => defaultGame.cityGrowth.getByCity(city).size())
+      ),
+      settlers: settlers.length,
     };
   },
   // Whether the page was sent a city's territory: in any hand-over, any city's.
@@ -398,6 +457,7 @@ new Game(
       addOnErrors: addOnErrors(),
       changes,
       aiFailures,
+      standing: standing(),
     });
 
     return;

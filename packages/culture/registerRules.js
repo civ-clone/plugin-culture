@@ -48,16 +48,13 @@ const register = (game) => {
         yield: Culture_1.default,
         value,
     })), 
-    // Every tile worked by a city of a player other than the one holding it, other than a city's own, stops being
-    //  worked, and its city chooses another, as one a rival's unit stands on does.
+    // Every tile worked by a city whose player doesn't hold it, other than a city's own, stops being worked, and its
+    //  city chooses another, as one a rival's unit stands on does: a city works only its player's territory, as in
+    //  Civilization V.
     releaseHeldTiles = () => game.workedTiles
         .entries()
-        .filter((workedTile) => {
-        const holder = owners.ownerOf(workedTile.tile());
-        return (holder !== null &&
-            workedTile.tile() !== workedTile.city().tile() &&
-            holder !== workedTile.city().player());
-    })
+        .filter((workedTile) => workedTile.tile() !== workedTile.city().tile() &&
+        owners.ownerOf(workedTile.tile()) !== workedTile.city().player())
         .forEach((workedTile) => {
         game.workedTiles.unregister(workedTile);
         game.rules.process(TileReassigned_1.default, workedTile.city(), workedTile.tile());
@@ -111,11 +108,8 @@ const register = (game) => {
         releaseHeldTiles();
         cities.forEach((city) => canGrow.set(city, (0, borders_1.nextTile)(game, city) !== null));
     })), 
-    // A tile another player holds can't be worked.
-    new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => {
-        const holder = owners.ownerOf(tile);
-        return holder === null || holder === city.player();
-    })), 
+    // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
+    new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => tile === city.tile() || owners.ownerOf(tile) === city.player())), 
     // The Monument: any city can build it.
     ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), new BuildPriority_1.default('culture:city/build-priority/monument', new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Monument_1.default &&
         game.cityGrowth.getByCity(cityBuild.city()).size() >=

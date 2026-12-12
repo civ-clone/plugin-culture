@@ -76,20 +76,17 @@ export const register = (game: Game): void => {
           value,
         })
       ),
-    // Every tile worked by a city of a player other than the one holding it, other than a city's own, stops being
-    //  worked, and its city chooses another, as one a rival's unit stands on does.
+    // Every tile worked by a city whose player doesn't hold it, other than a city's own, stops being worked, and its
+    //  city chooses another, as one a rival's unit stands on does: a city works only its player's territory, as in
+    //  Civilization V.
     releaseHeldTiles = (): void =>
       game.workedTiles
         .entries()
-        .filter((workedTile): boolean => {
-          const holder = owners.ownerOf(workedTile.tile());
-
-          return (
-            holder !== null &&
+        .filter(
+          (workedTile): boolean =>
             workedTile.tile() !== workedTile.city().tile() &&
-            holder !== workedTile.city().player()
-          );
-        })
+            owners.ownerOf(workedTile.tile()) !== workedTile.city().player()
+        )
         .forEach((workedTile): void => {
           game.workedTiles.unregister(workedTile);
 
@@ -173,14 +170,13 @@ export const register = (game: Game): void => {
         );
       })
     ),
-    // A tile another player holds can't be worked.
+    // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
     new CanBeWorked(
       'culture:city/can-be-worked/territory',
-      new Effect((tile: Tile, city: City): boolean => {
-        const holder = owners.ownerOf(tile);
-
-        return holder === null || holder === city.player();
-      })
+      new Effect(
+        (tile: Tile, city: City): boolean =>
+          tile === city.tile() || owners.ownerOf(tile) === city.player()
+      )
     ),
 
     // The Monument: any city can build it.
