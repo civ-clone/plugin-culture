@@ -27,6 +27,7 @@ import Culture from '@civ-clone/base-yield-culture/Culture';
 import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
+import { High } from '@civ-clone/core-rule/Priorities';
 import Monument from '@civ-clone/base-city-improvement-monument/Monument';
 import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import Player from '@civ-clone/core-player/Player';
@@ -129,9 +130,11 @@ export const register = (game: Game): void => {
   game.classes.register(Monument);
 
   game.rules.register(
-    // A city holds its own tile and those beside it as it is founded.
+    // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
+    //  tile to work, which it may only take from the city's territory.
     new CityCreated(
       'culture:city/created/territory',
+      new High(),
       new Effect((city: City): void => {
         found(game, city);
         releaseHeldTiles();

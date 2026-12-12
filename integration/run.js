@@ -74,18 +74,15 @@ PACKAGES.forEach((name) => {
 });
 
 // Until web-renderer offers Culture, it leaves core-territory out (`excludes`): installed as the sets' rules' import, and
-//  loaded by no set. The add-on needs it loaded, so a checkout it is copied into has it taken off that list. The
-//  checkout's `package.json` is left changed, for a build made after this: `git checkout package.json` puts it back.
+//  loaded by no set. The add-on needs it loaded, so a checkout it is copied into has that one line taken out of its
+//  `package.json`, and nothing else changed. It stays out, for a build made after this: restore that line to undo it.
 {
   const manifest = path.join(webRenderer, 'package.json'),
-    root = JSON.parse(fs.readFileSync(manifest, 'utf8')),
-    excludes = root['civ-clone']?.excludes ?? [];
+    text = fs.readFileSync(manifest, 'utf8'),
+    line = /\n\s*"core-territory",(?=\n)/;
 
-  if (excludes.includes('core-territory')) {
-    root['civ-clone'].excludes = excludes.filter(
-      (name) => name !== 'core-territory'
-    );
-    fs.writeFileSync(manifest, JSON.stringify(root, null, 2) + '\n');
+  if (line.test(text)) {
+    fs.writeFileSync(manifest, text.replace(line, ''));
     process.stdout.write(
       "core-territory taken off the checkout's `excludes`, so the add-on can load it\n"
     );

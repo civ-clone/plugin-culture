@@ -19,6 +19,7 @@ const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const Culture_1 = __importDefault(require("@civ-clone/base-yield-culture/Culture"));
 const Description_1 = __importDefault(require("@civ-clone/core-rule/Description"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
+const Priorities_1 = require("@civ-clone/core-rule/Priorities");
 const Monument_1 = __importDefault(require("@civ-clone/base-city-improvement-monument/Monument"));
 const Palace_1 = __importDefault(require("@civ-clone/base-city-improvement-palace/Palace"));
 const Temple_1 = __importDefault(require("@civ-clone/base-city-improvement-temple/Temple"));
@@ -85,8 +86,9 @@ const register = (game) => {
     game.availableCityBuildItems.register(Monument_1.default);
     game.classes.register(Monument_1.default);
     game.rules.register(
-    // A city holds its own tile and those beside it as it is founded.
-    new Created_1.default('culture:city/created/territory', new Effect_1.default((city) => {
+    // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
+    //  tile to work, which it may only take from the city's territory.
+    new Created_1.default('culture:city/created/territory', new Priorities_1.High(), new Effect_1.default((city) => {
         (0, borders_1.found)(game, city);
         releaseHeldTiles();
     })), 

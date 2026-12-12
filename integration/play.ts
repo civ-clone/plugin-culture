@@ -355,25 +355,36 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
   //  treaty, which the rules should never allow (civ-clone/web-renderer#1972). A move that breaks the treaty ends it,
   //  and isn't one. And the moves out of a partner's land by a unit that was inside it.
   borders = { trespasses: [] as string[], walkedOut: 0 },
+  // At peace and no more: allies (an `Alliance` is a `Peace`) may walk in each other's land in Civ2.
   atPeace = async () => {
-    const { Peace } = await import('@civ-clone/library-diplomacy/Declarations');
+    const { TreatyLevel, treatyLevel } = await import(
+      '@civ-clone/base-diplomacy/lib/treatyLevel'
+    );
 
     return (player: unknown, other: unknown): boolean =>
-      defaultGame.interactions
-        .getByPlayers(player as never, other as never)
-        .some(
-          (interaction: any) =>
-            interaction instanceof Peace && interaction.active()
-        );
+      treatyLevel(
+        { interactionRegistry: defaultGame.interactions } as never,
+        player as never,
+        other as never
+      ) === TreatyLevel.Peace;
+  },
+  // Whether a unit is one the treaty rules keep out: a land unit that fights, as base-unit-lifecycle's `treatyPartner`
+  //  asks.
+  keptOut = async () => {
+    const { isA } = await import('@civ-clone/core-unit/traits'),
+      { default: Land } = await import('@civ-clone/base-unit-type-land/Land'),
+      { default: NonCombatant } = await import(
+        '@civ-clone/base-unit-trait-non-combatant/NonCombatant'
+      );
+
+    return (unit: any): boolean =>
+      isA(unit, Land) && !unit.hasTrait(NonCombatant);
   },
   // Units of a fighting kind standing on a treaty partner's held land: there when peace was made, or a border grew
   //  over them, as the rules allow. Said, not checked.
   inPartnersLand = async (): Promise<number> => {
     const { holderOf } = await import('@civ-clone/core-territory/TileOwner'),
-      { default: Land } = await import('@civ-clone/base-unit-type-land/Land'),
-      { default: NonCombatant } = await import(
-        '@civ-clone/base-unit-trait-non-combatant/NonCombatant'
-      ),
+      fights = await keptOut(),
       peace = await atPeace();
 
     return defaultGame.units.entries().filter((unit: any) => {
@@ -382,8 +393,7 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
       return (
         holder !== null &&
         holder !== unit.player() &&
-        unit instanceof Land &&
-        !unit.hasTrait(NonCombatant) &&
+        fights(unit) &&
         peace(unit.player(), holder)
       );
     }).length;
@@ -402,10 +412,7 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
 
     const { default: Moved } = await import('@civ-clone/core-unit/Rules/Moved'),
       { holderOf } = await import('@civ-clone/core-territory/TileOwner'),
-      { default: Land } = await import('@civ-clone/base-unit-type-land/Land'),
-      { default: NonCombatant } = await import(
-        '@civ-clone/base-unit-trait-non-combatant/NonCombatant'
-      ),
+      fights = await keptOut(),
       peace = await atPeace();
 
     defaultGame.rules.register(
@@ -415,13 +422,7 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
           const from = action.from?.(),
             to = action.to?.();
 
-          if (
-            !from ||
-            !to ||
-            from === to ||
-            !(unit instanceof Land) ||
-            unit.hasTrait(NonCombatant)
-          ) {
+          if (!from || !to || from === to || !fights(unit)) {
             return;
           }
 

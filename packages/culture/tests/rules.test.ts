@@ -10,6 +10,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Tiles from '@civ-clone/core-city/Rules/Tiles';
 import Tileset from '@civ-clone/core-world/Tileset';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import CityCreated from '@civ-clone/core-city/Rules/Created';
 import Effect from '@civ-clone/core-rule/Effect';
 import WorkedTile from '@civ-clone/core-city/WorkedTile';
 import World from '@civ-clone/core-world/World';
@@ -78,6 +79,44 @@ describe('culture: borders', (): void => {
       .forEach((neighbour) =>
         expect(owners.ownerOf(neighbour)).to.equal(first)
       );
+  });
+
+  it("should give a city its territory before a set's rules, registered first, give its citizen a tile", async (): Promise<void> => {
+    const game = new Game(),
+      seen: boolean[] = [];
+
+    // As a set's `work-city-tile` rule is: registered before the add-on's, at the default priority.
+    game.rules.register(
+      new CityCreated(
+        'culture-test:city/created/work',
+        new Effect((city: City): void => {
+          seen.push(
+            game.workedTiles.tileCanBeWorkedBy(
+              city.tile().getNeighbours()[0],
+              city
+            )
+          );
+        })
+      )
+    );
+    register(game);
+
+    const world = await new World(
+        new PlainsGenerator(12, 12),
+        game.rules,
+        game.landMasses
+      ).build(),
+      city = new City(
+        new Player(game.rules),
+        world.get(5, 5),
+        'City',
+        game.rules,
+        game.workedTiles
+      );
+
+    game.cities.register(city);
+
+    expect(seen).to.deep.equal([true]);
   });
 
   it("should leave another player's tiles to them, and stop their cities working them", async (): Promise<void> => {
