@@ -350,6 +350,44 @@ console.warn = () => {};
 // Cities that changed hands or were lost, once the add-on is in the game: without any, the checks that territory
 //  follows a city weren't put to the test.
 const changes = { captured: 0, destroyed: 0, transferred: 0 },
+  // Moves by a land unit that fights onto land a treaty partner holds, from somewhere that partner doesn't hold, with
+  //  the treaty still in force afterwards: each one a unit walking into a partner's borders without breaking the
+  //  treaty, which the rules should never allow (civ-clone/web-renderer#1972). A move that breaks the treaty ends it,
+  //  and isn't one. And the moves out of a partner's land by a unit that was inside it.
+  borders = { trespasses: [] as string[], walkedOut: 0 },
+  atPeace = async () => {
+    const { Peace } = await import('@civ-clone/library-diplomacy/Declarations');
+
+    return (player: unknown, other: unknown): boolean =>
+      defaultGame.interactions
+        .getByPlayers(player as never, other as never)
+        .some(
+          (interaction: any) =>
+            interaction instanceof Peace && interaction.active()
+        );
+  },
+  // Units of a fighting kind standing on a treaty partner's held land: there when peace was made, or a border grew
+  //  over them, as the rules allow. Said, not checked.
+  inPartnersLand = async (): Promise<number> => {
+    const { holderOf } = await import('@civ-clone/core-territory/TileOwner'),
+      { default: Land } = await import('@civ-clone/base-unit-type-land/Land'),
+      { default: NonCombatant } = await import(
+        '@civ-clone/base-unit-trait-non-combatant/NonCombatant'
+      ),
+      peace = await atPeace();
+
+    return defaultGame.units.entries().filter((unit: any) => {
+      const holder = unit.destroyed() ? null : holderOf(unit.tile());
+
+      return (
+        holder !== null &&
+        holder !== unit.player() &&
+        unit instanceof Land &&
+        !unit.hasTrait(NonCombatant) &&
+        peace(unit.player(), holder)
+      );
+    }).length;
+  },
   countChanges = async (): Promise<void> => {
     const { default: Effect } = await import('@civ-clone/core-rule/Effect'),
       { default: Captured } = await import(
@@ -362,7 +400,50 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
         '@civ-clone/core-city/Rules/Transferred'
       );
 
+    const { default: Moved } = await import('@civ-clone/core-unit/Rules/Moved'),
+      { holderOf } = await import('@civ-clone/core-territory/TileOwner'),
+      { default: Land } = await import('@civ-clone/base-unit-type-land/Land'),
+      { default: NonCombatant } = await import(
+        '@civ-clone/base-unit-trait-non-combatant/NonCombatant'
+      ),
+      peace = await atPeace();
+
     defaultGame.rules.register(
+      new Moved(
+        'culture-integration:unit/moved/borders',
+        new Effect((unit: any, action: any): void => {
+          const from = action.from?.(),
+            to = action.to?.();
+
+          if (
+            !from ||
+            !to ||
+            from === to ||
+            !(unit instanceof Land) ||
+            unit.hasTrait(NonCombatant)
+          ) {
+            return;
+          }
+
+          const [left, entered] = [holderOf(from), holderOf(to)],
+            partnerOf = (holder: unknown) =>
+              holder !== null &&
+              holder !== unit.player() &&
+              peace(unit.player(), holder);
+
+          if (partnerOf(entered) && left !== entered && to === unit.tile()) {
+            borders.trespasses.push(
+              `${typeNameOf(unit.constructor as never)} ${where(from)}->${where(
+                to
+              )}`
+            );
+          }
+
+          if (partnerOf(left) && entered !== left) {
+            borders.walkedOut++;
+          }
+        })
+      ),
       new Captured(
         'culture-integration:city/captured/count',
         new Effect(() => void changes.captured++)
@@ -456,6 +537,7 @@ new Game(
       workerErrors: workerErrors(),
       addOnErrors: addOnErrors(),
       changes,
+      borders: { ...borders, inPartnersLand: await inPartnersLand() },
       aiFailures,
       standing: standing(),
     });

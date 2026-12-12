@@ -73,6 +73,25 @@ PACKAGES.forEach((name) => {
   });
 });
 
+// Until web-renderer offers Culture, it leaves core-territory out (`excludes`): installed as the sets' rules' import, and
+//  loaded by no set. The add-on needs it loaded, so a checkout it is copied into has it taken off that list. The
+//  checkout's `package.json` is left changed, for a build made after this: `git checkout package.json` puts it back.
+{
+  const manifest = path.join(webRenderer, 'package.json'),
+    root = JSON.parse(fs.readFileSync(manifest, 'utf8')),
+    excludes = root['civ-clone']?.excludes ?? [];
+
+  if (excludes.includes('core-territory')) {
+    root['civ-clone'].excludes = excludes.filter(
+      (name) => name !== 'core-territory'
+    );
+    fs.writeFileSync(manifest, JSON.stringify(root, null, 2) + '\n');
+    process.stdout.write(
+      "core-territory taken off the checkout's `excludes`, so the add-on can load it\n"
+    );
+  }
+}
+
 ['buildPluginList.js', 'buildTranslationList.js'].forEach((script) =>
   execFileSync(process.execPath, [script], {
     cwd: webRenderer,
@@ -153,6 +172,7 @@ const sound = (result) =>
   result.culture.heldByGone === 0 &&
   result.culture.workedAcross === 0 &&
   result.culture.workedUnheld === 0 &&
+  result.borders.trespasses.length === 0 &&
   result.culture.grown > 0;
 
 const checks = [
@@ -259,6 +279,12 @@ const checks = [
       ]),
 ];
 
+checks.push([
+  "no unit that fights walks into a treaty partner's borders and keeps the treaty",
+  ticked.borders.trespasses,
+  [],
+]);
+
 // Culture against the same world without it (both games start from one seed): how far the players spread and grew.
 //  Reported, not checked: a fall is for tuning, unless it's large.
 const spread = {
@@ -296,6 +322,9 @@ const tilesHeld = Object.values(culture.territory).reduce(
   0
 );
 
+process.stdout.write(
+  `\nBorders: ${ticked.borders.walkedOut} moves out of a partner's land; ${ticked.borders.inPartnersLand} fighting units left standing in one at the end\n`
+);
 process.stdout.write(
   `\nWithout Culture: ${spread.without.cities} cities, total size ${spread.without.size}, largest ${spread.without.largest}, ${spread.without.settlers} Settlers left; with it: ${spread.with.cities} cities, total size ${spread.with.size}, largest ${spread.with.largest}, ${spread.with.settlers} Settlers left\n`
 );
