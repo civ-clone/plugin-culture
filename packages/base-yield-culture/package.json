@@ -1,0 +1,24 @@
+{
+  "name": "@civ-clone/base-yield-culture",
+  "version": "0.1.0",
+  "description": "Culture for civ-clone: a yield, and each city's store of it, saved with the game. A rules package says what produces it and what it buys.",
+  "main": "index.js",
+  "repository": "git@github.com:civ-clone/plugin-culture.git",
+  "author": "dom111 <dom111@users.noreply.github.com>",
+  "license": "MIT",
+  "keywords": [
+    "typescript",
+    "civilization",
+    "civ-clone-plugin"
+  ],
+  "peerDependencies": {
+    "@civ-clone/base-player": "^0.1.2",
+    "@civ-clone/core-city": "^0.1.27",
+    "@civ-clone/core-data-object": "^0.1.20",
+    "@civ-clone/core-game": "^0.1.20",
+    "@civ-clone/core-player": "^0.1.10",
+    "@civ-clone/core-registry": "^0.1.6",
+    "@civ-clone/core-rule": "^0.1.11",
+    "@civ-clone/core-yield": "^0.1.6"
+  }
+}

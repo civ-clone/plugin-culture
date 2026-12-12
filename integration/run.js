@@ -1,0 +1,283 @@
+#!/usr/bin/env node
+// Plays Culture in a checkout of civ-clone/web-renderer, as a player who installs it would (#1977):
+//
+//   node integration/run.js <web-renderer checkout>
+//
+// It copies each of `packages/*` into the checkout's `node_modules/@civ-clone/`, regenerates the checkout's plugin list, so the add-on is found as any installed one is, and plays each scenario of
+// `play.ts` as a process of its own. The checkout must be installed (`pnpm install`); nothing of it is committed.
+
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const webRenderer = path.resolve(process.argv[2] ?? '');
+
+if (!fs.existsSync(path.join(webRenderer, 'buildPluginList.js'))) {
+  process.stderr.write(
+    'usage: node integration/run.js <web-renderer checkout>\n'
+  );
+  process.exit(2);
+}
+
+const here = path.resolve(__dirname, '..'),
+  PACKAGES = fs
+    .readdirSync(path.join(here, 'packages'))
+    .filter((name) =>
+      fs.existsSync(path.join(here, 'packages', name, 'package.json'))
+    ),
+  installedIn = (name) =>
+    path.join(webRenderer, 'node_modules', '@civ-clone', name),
+  installed = installedIn('culture');
+
+// Real directories, not links: their imports must resolve from the checkout's `node_modules`, so the game has one
+//  copy of each engine and UI package.
+// Each run's copy is the packages as they are now: a file an earlier run copied that they no longer have (a compiled
+//  `page.js` since dropped) is taken out, file by file, or the build would take it.
+const filesIn = (directory) =>
+  fs.existsSync(directory)
+    ? fs
+        .readdirSync(directory, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) =>
+          path.relative(directory, path.join(entry.parentPath, entry.name))
+        )
+    : [];
+
+PACKAGES.forEach((name) => {
+  // A link (an installed release, or a linked checkout) would be written through, into whatever it points at.
+  if (
+    fs.existsSync(installedIn(name)) &&
+    fs.lstatSync(installedIn(name)).isSymbolicLink()
+  ) {
+    process.stderr.write(
+      `${installedIn(
+        name
+      )} is a link: install the checkout's packages over it by hand, or use another checkout.\n`
+    );
+    process.exit(2);
+  }
+
+  const source = path.join(here, 'packages', name),
+    target = installedIn(name),
+    copied = (file) => !file.split(path.sep).includes('tests'),
+    wanted = new Set(filesIn(source).filter(copied));
+
+  filesIn(target)
+    .filter((file) => !wanted.has(file))
+    .forEach((file) => fs.unlinkSync(path.join(target, file)));
+
+  wanted.forEach((file) => {
+    fs.mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
+    fs.copyFileSync(path.join(source, file), path.join(target, file));
+  });
+});
+
+['buildPluginList.js', 'buildTranslationList.js'].forEach((script) =>
+  execFileSync(process.execPath, [script], {
+    cwd: webRenderer,
+    stdio: 'ignore',
+  })
+);
+
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'culture-')),
+  bundle = path.join(directory, 'play.js');
+
+const driver = path.join(installed, '.integration', 'play.ts');
+
+fs.mkdirSync(path.dirname(driver), { recursive: true });
+fs.copyFileSync(path.join(__dirname, 'play.ts'), driver);
+
+require(path.join(webRenderer, 'node_modules', 'esbuild')).buildSync({
+  entryPoints: [driver],
+  bundle: true,
+  keepNames: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node18',
+  outfile: bundle,
+  logLevel: 'error',
+  alias: { 'web-renderer': webRenderer },
+});
+
+const play = (scenario, file, env = {}) => {
+  const output = execFileSync(process.execPath, [bundle, scenario, file], {
+    cwd: webRenderer,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, ...env },
+  });
+
+  return JSON.parse(output.trim().split('\n').slice(-1)[0]);
+};
+
+const plainFile = path.join(directory, 'plain.json'),
+  tickedFile = path.join(directory, 'ticked.json'),
+  plain = play('plain', plainFile),
+  ticked = play('ticked', tickedFile),
+  loaded = play('load', tickedFile),
+  loadedPlain = play('load', plainFile),
+  missing = play('load-missing', tickedFile),
+  missingPlain = play('load-missing', plainFile);
+
+[plain, ticked, loaded].forEach((result) => {
+  if (result.error) {
+    process.stderr.write(`${result.error}\n${result.stack}\n`);
+    process.exit(1);
+  }
+});
+
+const NOTHING = { monument: false, rules: 0 },
+  { culture } = ticked;
+
+// Every other set the add-on is offered for, ticked, as the default's is: and with the other add-ons installed beside
+//  it, each ticked too.
+const others = plain.offeredFor
+  .filter((set) => set !== ticked.set)
+  .map((set) => [
+    set,
+    play('ticked', path.join(directory, `${set}.json`), {
+      CULTURE_SET: set,
+      CULTURE_TURNS: '60',
+    }),
+  ]);
+
+const withOthers = plain.offered.filter((id) => id !== 'culture'),
+  together =
+    withOthers.length === 0
+      ? null
+      : play('ticked', path.join(directory, 'together.json'), {
+          CULTURE_ADD_ONS: withOthers.join(','),
+          CULTURE_TURNS: '60',
+        });
+
+const sound = (result) =>
+  result.error === undefined &&
+  result.workerErrors.length === 0 &&
+  result.culture.homeless === 0 &&
+  result.culture.heldByGone === 0 &&
+  result.culture.workedAcross === 0 &&
+  result.culture.grown > 0;
+
+const checks = [
+  ['the add-on is offered', plain.offered.includes('culture'), true],
+  ['unticked, a game has nothing of it', plain.present, NOTHING],
+  [
+    'and saves nothing of it',
+    [plain.addOns, plain.inManifest, plain.saved],
+    [null, null, []],
+  ],
+  [
+    'ticked, its building and rules are in the game, and its UI package is loaded',
+    [
+      ticked.present.monument,
+      ticked.present.rules > 0,
+      (ticked.uiPackages ?? []).includes('@civ-clone/ui-culture'),
+    ],
+    [true, true, true],
+  ],
+  [
+    'every city holds its own tile, and no tile is held by a city that is gone',
+    [culture.homeless, culture.heldByGone],
+    [0, 0],
+  ],
+  [
+    "no city works a tile another player holds, other than a city's own",
+    culture.workedAcross,
+    0,
+  ],
+  [
+    'cities buy tiles with culture, and Monuments are built',
+    [culture.grown > 0, culture.monuments > 0],
+    [true, true],
+  ],
+  ['the page is sent cities’ territory', ticked.territorySent, true],
+  [
+    'its territory and culture are saved',
+    ticked.saved.sort(),
+    ['base-yield-culture:stores', 'core-territory:owners'],
+  ],
+  [
+    'a save loads with its territory and culture as they were, and plays on',
+    [
+      loaded.failure,
+      loaded.playedOn,
+      JSON.stringify(loaded.atLoad.territory) ===
+        JSON.stringify(culture.territory),
+      JSON.stringify(loaded.atLoad.stores) === JSON.stringify(culture.stores),
+      loaded.workerErrors.length,
+      loaded.later.homeless +
+        loaded.later.heldByGone +
+        loaded.later.workedAcross,
+    ],
+    [null, true, true, true, 0, 0],
+  ],
+  [
+    'a save made with it is refused by a game without it, and one made without it is unaffected',
+    [
+      missing.failure !== null,
+      loadedPlain.failure,
+      loadedPlain.present,
+      missingPlain.failure,
+    ],
+    [true, null, NOTHING, null],
+  ],
+  [
+    'the worker reported no errors',
+    [plain.workerErrors.length, ticked.workerErrors.length],
+    [0, 0],
+  ],
+  ...others.map(([set, result]) => [
+    `${set}: played with it ticked, its borders hold`,
+    sound(result),
+    true,
+  ]),
+  ...(together === null
+    ? []
+    : [
+        [
+          `played with ${withOthers.join(', ')} ticked too, its borders hold`,
+          sound(together),
+          true,
+        ],
+      ]),
+];
+
+let failed = 0;
+
+checks.forEach(([label, actual, expected]) => {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+
+  failed += ok ? 0 : 1;
+
+  process.stdout.write(
+    `${ok ? '  ok  ' : '  FAIL'} ${label}${
+      ok
+        ? ''
+        : `: ${JSON.stringify(actual)} (expected ${JSON.stringify(expected)})`
+    }\n`
+  );
+});
+
+const tilesHeld = Object.values(culture.territory).reduce(
+  (sum, tiles) => sum + tiles.length,
+  0
+);
+
+process.stdout.write(
+  `\n${failed === 0 ? 'PASS' : 'FAIL'} culture in web-renderer (${
+    checks.length - failed
+  }/${checks.length}; ${culture.cities} cities hold ${tilesHeld} tiles, ${
+    culture.tilesBought
+  } bought with culture by ${culture.grown} cities; ${
+    culture.monuments
+  } Monuments; ${plain.players} players with cities unticked, ${
+    ticked.players
+  } ticked; ${others
+    .map(
+      ([set, result]) =>
+        `${set}: ${result.culture.tilesBought} tiles bought, ${result.culture.monuments} Monuments`
+    )
+    .join('; ')})\n`
+);
+process.exit(failed === 0 ? 0 : 1);

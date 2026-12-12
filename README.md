@@ -1,0 +1,40 @@
+# plugin-culture
+
+Culture and borders as a [civ-clone](https://github.com/civ-clone) plugin, ticked in New Game's Rules section with any
+rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the sets' own scale.
+
+- A city holds its own tile and those beside it when it's founded.
+- A Monument, a Palace, a Temple or a Cathedral produces culture in its city each turn, and so does each Wonder.
+- Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: 15 culture for
+  the first, and more for each after it (`15 + (10n)^1.1`).
+- A tile another player holds can't be worked. A city that's taken takes its tiles with it.
+- Computer players build Monuments.
+- The map draws each player's borders, in 2D and 3D, from each city's `territory`.
+
+## Packages
+
+| Package                                     | What it is                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------- |
+| `@civ-clone/core-territory`                 | Which city, and so which player, holds each tile, saved with the game.          |
+| `@civ-clone/base-yield-culture`             | The Culture yield, and each city's store of it.                                 |
+| `@civ-clone/base-city-improvement-monument` | The Monument.                                                                   |
+| `@civ-clone/culture`                        | The add-on: what makes culture, how borders grow, and the computer players' AI. |
+| `@civ-clone/ui-culture`                     | What the renderer shows of it.                                                  |
+
+## Not yet
+
+These are planned in civ-clone/web-renderer#1977:
+
+- Units respecting borders (#1972).
+- Not founding a city in another player's territory (#1973).
+- Buying tiles with gold, and the city screen's ring of tiles to choose from (#1976).
+- `core-territory` moving into the engine, with the worked-tile code.
+
+## Playing it in web-renderer
+
+```
+node integration/run.js <web-renderer checkout>
+```
+
+This copies `packages/*` into the checkout's `node_modules/@civ-clone/`, regenerates its plugin list, and plays games
+with the add-on ticked and unticked, in every set it's offered for, saving and loading them.

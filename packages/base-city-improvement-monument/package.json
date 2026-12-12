@@ -1,0 +1,17 @@
+{
+  "name": "@civ-clone/base-city-improvement-monument",
+  "version": "0.1.0",
+  "description": "The Monument, a city improvement for civ-clone. A rules package says what it costs and what it does.",
+  "main": "index.js",
+  "repository": "git@github.com:civ-clone/plugin-culture.git",
+  "author": "dom111 <dom111@users.noreply.github.com>",
+  "license": "MIT",
+  "keywords": [
+    "typescript",
+    "civilization",
+    "civ-clone-plugin"
+  ],
+  "peerDependencies": {
+    "@civ-clone/core-city-improvement": "^0.1.9"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "@civ-clone/culture",
+  "version": "0.1.0",
+  "description": "Culture and borders for any civ-clone game, ticked in New Game's Rules section: Monuments, Palaces, Temples, Cathedrals and Wonders produce culture, which grows each city's borders a tile at a time; a tile another player holds can't be worked, and computer players build Monuments too.",
+  "main": "index.js",
+  "repository": "git@github.com:civ-clone/plugin-culture.git",
+  "author": "dom111 <dom111@users.noreply.github.com>",
+  "license": "MIT",
+  "keywords": [
+    "typescript",
+    "civilization",
+    "civ-clone-plugin"
+  ],
+  "civ-clone": {
+    "addOn": {
+      "id": "culture"
+    }
+  },
+  "peerDependencies": {
+    "@civ-clone/base-city-improvement-cathedral": "^0.1.0",
+    "@civ-clone/base-city-improvement-monument": "^0.1.0",
+    "@civ-clone/base-city-improvement-palace": "^0.1.0",
+    "@civ-clone/base-city-improvement-temple": "^0.1.0",
+    "@civ-clone/base-yield-culture": "^0.1.0",
+    "@civ-clone/core-city": "^0.1.27",
+    "@civ-clone/core-city-build": "^0.1.26",
+    "@civ-clone/core-city-growth": "^0.1.6",
+    "@civ-clone/core-city-improvement": "^0.1.9",
+    "@civ-clone/core-data-object": "^0.1.20",
+    "@civ-clone/core-game": "^0.1.20",
+    "@civ-clone/core-player": "^0.1.10",
+    "@civ-clone/core-rule": "^0.1.11",
+    "@civ-clone/core-strategy": "^0.1.6",
+    "@civ-clone/core-territory": "^0.1.0",
+    "@civ-clone/core-unit": "^0.1.33",
+    "@civ-clone/core-wonder": "^0.1.5",
+    "@civ-clone/core-world": "^0.1.27",
+    "@civ-clone/core-yield": "^0.1.6"
+  }
+}

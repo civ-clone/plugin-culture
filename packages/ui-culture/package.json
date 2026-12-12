@@ -1,0 +1,37 @@
+{
+  "name": "@civ-clone/ui-culture",
+  "version": "0.1.0",
+  "description": "What civ-clone's renderer shows of Culture: culture in the city screen, its icon, the Monument on the 3D map, other players' borders as last seen, and Civilopedia pages.",
+  "repository": "git@github.com:civ-clone/plugin-culture.git",
+  "author": "dom111 <dom111@users.noreply.github.com>",
+  "license": "MIT",
+  "keywords": [
+    "typescript",
+    "civilization",
+    "civ-clone-plugin"
+  ],
+  "civ-clone": {
+    "when": [
+      "@civ-clone/culture"
+    ],
+    "ui": {
+      "page": "./page.ts",
+      "worker": "./worker.ts",
+      "styles": "./styles/_culture.scss",
+      "translations": "./translations"
+    }
+  },
+  "peerDependencies": {
+    "@civ-clone/base-city-improvement-monument": "^0.1.0",
+    "@civ-clone/base-yield-culture": "^0.1.0",
+    "@civ-clone/core-territory": "^0.1.0",
+    "@civ-clone/culture": "^0.1.0",
+    "@civ-clone/ui-assets": "*",
+    "@civ-clone/ui-city": "*",
+    "@civ-clone/ui-client": "*",
+    "@civ-clone/ui-map": "*",
+    "@civ-clone/ui-platform": "*",
+    "@civ-clone/ui-worker-client": "*",
+    "i18next": "*"
+  }
+}

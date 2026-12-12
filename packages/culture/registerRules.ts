@@ -1,0 +1,207 @@
+import {
+  CATHEDRAL_CULTURE,
+  MONUMENT_COST,
+  MONUMENT_CULTURE,
+  MONUMENT_FROM_SIZE,
+  MONUMENT_PRIORITY,
+  PALACE_CULTURE,
+  TEMPLE_CULTURE,
+  WONDER_CULTURE,
+  tileCost,
+} from './numbers';
+import { found, nextTile } from './lib/borders';
+import BuildMonument from './Strategies/BuildMonument';
+import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
+import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
+import Captured from '@civ-clone/core-city/Rules/Captured';
+import Cathedral from '@civ-clone/base-city-improvement-cathedral/Cathedral';
+import City from '@civ-clone/core-city/City';
+import CityBuild from '@civ-clone/core-city-build/CityBuild';
+import CityCreated from '@civ-clone/core-city/Rules/Created';
+import CityDestroyed from '@civ-clone/core-city/Rules/Destroyed';
+import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
+import CityYield from '@civ-clone/core-city/Rules/Yield';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Culture from '@civ-clone/base-yield-culture/Culture';
+import Description from '@civ-clone/core-rule/Description';
+import Effect from '@civ-clone/core-rule/Effect';
+import Game from '@civ-clone/core-game/Game';
+import Monument from '@civ-clone/base-city-improvement-monument/Monument';
+import Palace from '@civ-clone/base-city-improvement-palace/Palace';
+import Player from '@civ-clone/core-player/Player';
+import Temple from '@civ-clone/base-city-improvement-temple/Temple';
+import Tile from '@civ-clone/core-world/Tile';
+import TileReassigned from '@civ-clone/core-city/Rules/TileReassigned';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import Yield from '@civ-clone/core-yield/Yield';
+import { buildCost } from '@civ-clone/core-city-build/Rules/BuildCost';
+import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { tileOwners } from '@civ-clone/core-territory/TileOwner';
+
+type ImprovementType = typeof CityImprovement;
+
+/** The culture rules of the tickable Culture add-on, and its computer players' strategy, in `game`. */
+export const register = (game: Game): void => {
+  const owners = game.extension(tileOwners),
+    has = (city: City, Improvement: ImprovementType): boolean =>
+      game.cityImprovements
+        .getByCity(city)
+        .some((improvement): boolean => improvement instanceof Improvement),
+    // A building's culture, with its line in the Civilopedia.
+    buildingCulture = (
+      Improvement: ImprovementType,
+      value: number,
+      name: string
+    ): CityYield =>
+      new CityYield(
+        `culture:city/yield/${name}`,
+        new Criterion((city: City): boolean => has(city, Improvement)),
+        new Effect((): Yield => new Culture(value, `culture:${name}`)),
+        new Description({
+          type: 'city_yield',
+          subject: Improvement,
+          yield: Culture,
+          value,
+        })
+      ),
+    // Every tile worked by a city of a player other than the one holding it, other than a city's own, stops being
+    //  worked, and its city chooses another, as one a rival's unit stands on does.
+    releaseHeldTiles = (): void =>
+      game.workedTiles
+        .entries()
+        .filter((workedTile): boolean => {
+          const holder = owners.ownerOf(workedTile.tile());
+
+          return (
+            holder !== null &&
+            workedTile.tile() !== workedTile.city().tile() &&
+            holder !== workedTile.city().player()
+          );
+        })
+        .forEach((workedTile): void => {
+          game.workedTiles.unregister(workedTile);
+
+          game.rules.process(
+            TileReassigned,
+            workedTile.city(),
+            workedTile.tile()
+          );
+        }),
+    // A city that holds no tile holds its first: one founded before the game had territory, or made other than by
+    //  founding (a hut's).
+    ensureFounded = (city: City): void => {
+      if (owners.tilesOf(city).length === 0) {
+        found(game, city);
+      }
+    },
+    // The city buys the next tile it would hold, if its culture covers it: one a turn, as in Civilization V.
+    grow = (city: City): void => {
+      const store = game.extension(cultureStores).forCity(city),
+        cost = tileCost(store.spentOn());
+
+      if (store.value() < cost) {
+        return;
+      }
+
+      const tile = nextTile(game, city);
+
+      if (tile === null) {
+        return;
+      }
+
+      store.spend(cost);
+      owners.claim(tile, city);
+    };
+
+  game.availableCityBuildItems.register(Monument);
+  game.classes.register(Monument);
+
+  game.rules.register(
+    // A city holds its own tile and those beside it as it is founded.
+    new CityCreated(
+      'culture:city/created/territory',
+      new Effect((city: City): void => {
+        found(game, city);
+        releaseHeldTiles();
+      })
+    ),
+    // A city gone holds nothing.
+    new CityDestroyed(
+      'culture:city/destroyed/territory',
+      new Effect((city: City): void => owners.releaseCity(city))
+    ),
+    // A city taken takes its tiles to its new player: the old player's cities stop working them, and it stops working
+    //  any of theirs.
+    new Captured(
+      'culture:city/captured/territory',
+      new Effect((): void => releaseHeldTiles())
+    ),
+    // At the start of each of their turns, each of a player's cities buys a tile with its culture, if it has enough.
+    new TurnStart(
+      'culture:player/turn-start/borders',
+      new Effect((player: Player): void => {
+        const cities = game.cities.getByPlayer(player);
+
+        cities.forEach((city) => ensureFounded(city));
+        cities.forEach((city) => grow(city));
+      })
+    ),
+    // A tile another player holds can't be worked.
+    new CanBeWorked(
+      'culture:city/can-be-worked/territory',
+      new Effect((tile: Tile, city: City): boolean => {
+        const holder = owners.ownerOf(tile);
+
+        return holder === null || holder === city.player();
+      })
+    ),
+
+    // The Monument: any city can build it.
+    ...buildCost(Monument, MONUMENT_COST, 'culture:city/build-cost'),
+    new BuildPriority(
+      'culture:city/build-priority/monument',
+      new Criterion(
+        (cityBuild: CityBuild, BuildItem: unknown): boolean =>
+          BuildItem === Monument &&
+          game.cityGrowth.getByCity(cityBuild.city()).size() >=
+            MONUMENT_FROM_SIZE
+      ),
+      new Effect((): number => MONUMENT_PRIORITY)
+    ),
+
+    // What makes culture: the Monument, and the sets' own Palace, Temple and Cathedral.
+    buildingCulture(Monument, MONUMENT_CULTURE, 'monument'),
+    buildingCulture(Palace, PALACE_CULTURE, 'palace'),
+    buildingCulture(Temple, TEMPLE_CULTURE, 'temple'),
+    buildingCulture(Cathedral, CATHEDRAL_CULTURE, 'cathedral'),
+    // And each Wonder in the city.
+    new CityYield(
+      'culture:city/yield/wonders',
+      new Criterion(
+        (city: City): boolean => game.wonders.getByCity(city).length > 0
+      ),
+      new Effect(
+        (city: City): Yield =>
+          new Culture(
+            game.wonders.getByCity(city).length * WONDER_CULTURE,
+            'culture:wonders'
+          )
+      )
+    )
+  );
+
+  game.strategies.register(
+    new BuildMonument(
+      game.rules,
+      game.cityGrowth,
+      game.cityImprovements,
+      game.units
+    )
+  );
+};
+
+// The plugin loader imports each package for this side effect.
+register(defaultGame);
+
+export default register;

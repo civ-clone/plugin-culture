@@ -1,0 +1,367 @@
+// One game, as a worker plays it, for `run.js`: a set with Culture installed, through the worker's own receivers as
+//  the page drives them. Each scenario is a process of its own, as each game is a worker: plugins can't be unloaded.
+//
+//   plain <file>         the add-on installed and not ticked: play, save
+//   ticked <file>        ticked: play, save
+//   load <file>          load <file>, play on, report
+//   load-missing <file>  load <file> in a worker that doesn't have the add-on
+//
+// CULTURE_SET names the set (the default's otherwise), CULTURE_TURNS how long to play, CULTURE_ADD_ONS any other
+//  add-ons to tick with it, by id, separated by commas.
+import { readFileSync, writeFileSync } from 'fs';
+import Game from '@civ-clone/ui-worker-client/Game';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { instance as engine } from '@civ-clone/core-engine/Engine';
+import { extensionNamed } from '@civ-clone/core-game/Extension';
+import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
+import pluginSets from 'web-renderer/src/js/pluginSets';
+import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+
+const [scenario, file] = process.argv.slice(2) as [string, string],
+  TURNS = Number(process.env.CULTURE_TURNS ?? 100),
+  SET = process.env.CULTURE_SET ?? pluginSets.default,
+  ALSO = (process.env.CULTURE_ADD_ONS ?? '').split(',').filter(Boolean);
+
+let turns = 0;
+
+engine.on('turn:start', (): void => {
+  turns++;
+});
+
+const SEATS = [
+  { kind: 'human' },
+  { kind: 'computer' },
+  { kind: 'computer' },
+  { kind: 'computer' },
+];
+
+// The computer players' units that couldn't act, or turns that ran out of actions, by the unit's class: the set's AI
+//  logs them and carries on, so they would otherwise go unseen.
+const aiFailures: string[] = [];
+
+for (const [method, what] of [
+  ['actionFailed', 'failed'],
+  ['actionLimitReached', 'ran out of actions at'],
+] as const) {
+  const original = (SimpleAIClient.prototype as any)[method];
+
+  (SimpleAIClient.prototype as any)[method] = function (
+    this: unknown,
+    action: any,
+    ...rest: unknown[]
+  ) {
+    const item = action?.value?.();
+
+    aiFailures.push(
+      `${what} ${item ? typeNameOf(item.constructor as never) : action?.id?.()}`
+    );
+
+    return original.call(this, action, ...rest);
+  };
+}
+
+const registry = (name: string): any[] => {
+  const handle = extensionNamed(name);
+
+  return handle === null
+    ? []
+    : (defaultGame.extension(handle) as any).entries();
+};
+
+let onLoaded: (() => void) | null = null;
+
+const receivers = new Map<string, (data: any, meta?: any) => void>(),
+  sent: { channel: string; data: any }[] = [],
+  replies: { channel: string; data: any; id: number }[] = [],
+  transport: any = {
+    receive: (channel: string, handler: (data: any) => void) => {
+      receivers.set(channel, handler);
+
+      return () => {};
+    },
+    receiveOnce: () => () => {},
+    reply: (channel: string, data: any, id: number) => {
+      replies.push({ channel, data, id });
+    },
+    request: () => new Promise(() => {}),
+    send: (channel: string, data: any) => {
+      // Only what is read: the rest would hold every turn's data in memory.
+      if (
+        channel === 'gameData' ||
+        channel === 'gameDataPatch' ||
+        channel === 'saveGame' ||
+        channel === 'loadFailed' ||
+        channel === 'workerError' ||
+        channel === 'requestFailed' ||
+        channel === 'notification'
+      ) {
+        sent.push({ channel, data });
+      }
+
+      if (
+        channel === 'notification' &&
+        typeof data === 'string' &&
+        data.startsWith('loaded')
+      ) {
+        onLoaded?.();
+      }
+    },
+  },
+  until = async (done: () => boolean, tries = 60000): Promise<boolean> => {
+    for (let i = 0; i < tries; i++) {
+      if (done()) {
+        return true;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    return false;
+  },
+  ask = async (channel: string, data: unknown): Promise<any> => {
+    const id = 1000 + replies.length + sent.length;
+
+    receivers.get(channel)!(data, { id });
+
+    let answered: { data: any } | undefined, refused: any;
+
+    await until(() => {
+      answered = replies.find((candidate) => candidate.id === id);
+      refused = sent.find(
+        (candidate) =>
+          candidate.channel === 'requestFailed' && candidate.data?.id === id
+      );
+
+      return answered !== undefined || refused !== undefined;
+    });
+
+    if (answered === undefined) {
+      throw new Error(refused?.data?.message ?? `${channel} wasn't answered`);
+    }
+
+    return answered.data;
+  },
+  saved = (): any => {
+    receivers.get('save')!({ name: 'culture' });
+
+    const message = [...sent]
+      .reverse()
+      .find(({ channel }) => channel === 'saveGame');
+
+    return message ? JSON.parse(message.data.data) : null;
+  },
+  loadFinished = (): boolean =>
+    sent.some(
+      ({ channel, data }) =>
+        channel === 'loadFailed' ||
+        (channel === 'notification' &&
+          typeof data === 'string' &&
+          data.startsWith('loaded'))
+    ),
+  loadFailure = (): string | null =>
+    sent.find(({ channel }) => channel === 'loadFailed')?.data?.message ?? null,
+  // What of the plugin is in this game.
+  present = () => ({
+    monument: defaultGame.availableCityBuildItems
+      .entries()
+      .some((Item) => typeNameOf(Item) === 'Monument'),
+    rules: defaultGame.rules
+      .entries()
+      .filter((rule) => /^(culture|base-yield-culture):/.test(rule.id() ?? ''))
+      .length,
+  }),
+  cityName = (city: any): string => `${city.name()}#${String(city.id())}`,
+  where = (tile: any): string => `${tile.x()},${tile.y()}`,
+  // The game's territory and culture, as plain data: what a load must bring back as it was.
+  culture = () => {
+    const owners = registry('core-territory:owners'),
+      stores = registry('base-yield-culture:stores'),
+      cities = defaultGame.cities.entries().filter((city) => !city.destroyed());
+
+    return {
+      cities: cities.length,
+      territory: Object.fromEntries(
+        cities.map((city) => [
+          cityName(city),
+          owners
+            .filter((owner) => owner.city() === city)
+            .map((owner) => where(owner.tile()))
+            .sort(),
+        ])
+      ),
+      stores: Object.fromEntries(
+        stores.map((store) => [
+          cityName(store.city()),
+          [store.value(), store.spentOn()],
+        ])
+      ),
+      // Held by a city that is gone.
+      heldByGone: owners.filter((owner) => owner.city().destroyed()).length,
+      // Cities that don't hold their own tile.
+      homeless: cities.filter(
+        (city) =>
+          !owners.some(
+            (owner) => owner.city() === city && owner.tile() === city.tile()
+          )
+      ).length,
+      // Tiles worked by a city of a player other than the one holding them, other than a city's own.
+      workedAcross: defaultGame.workedTiles.entries().filter((workedTile) => {
+        const owner = owners.find(
+          (candidate) => candidate.tile() === workedTile.tile()
+        );
+
+        return (
+          owner !== undefined &&
+          workedTile.tile() !== workedTile.city().tile() &&
+          owner.player() !== workedTile.city().player()
+        );
+      }).length,
+      monuments: defaultGame.cityImprovements
+        .entries()
+        .filter(
+          (improvement) =>
+            typeNameOf(improvement.constructor as never) === 'Monument'
+        ).length,
+      // Cities that have bought a tile with culture.
+      grown: stores.filter((store) => store.spentOn() > 0).length,
+      tilesBought: stores.reduce((sum, store) => sum + store.spentOn(), 0),
+    };
+  },
+  // Whether the page was sent a city's territory: in any hand-over, any city's.
+  territorySent = (): boolean =>
+    sent.some(
+      ({ channel, data }) =>
+        (channel === 'gameData' || channel === 'gameDataPatch') &&
+        JSON.stringify(data).includes('"territory":[{')
+    ),
+  report = (what: object): void => {
+    process.stdout.write(`\n${JSON.stringify(what)}\n`);
+    process.exit(0);
+  },
+  workerErrors = () =>
+    sent
+      .filter(({ channel }) => channel === 'workerError')
+      .map(({ data }) => data);
+
+console.error = () => {};
+console.warn = () => {};
+
+const withoutCulture = {
+  ...pluginSets,
+  addOns: pluginSets.addOns.filter(({ id }) => id !== 'culture'),
+};
+
+new Game(
+  transport,
+  pluginsFrom(
+    (scenario === 'load-missing' ? withoutCulture : pluginSets) as never
+  )
+);
+
+(async (): Promise<void> => {
+  receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
+
+  if (scenario === 'plain' || scenario === 'ticked') {
+    const offered = await ask('pluginSets', []);
+
+    await ask('choosePluginSet', {
+      id: SET,
+      addOns: scenario === 'ticked' ? ['culture', ...ALSO] : ALSO,
+    });
+
+    Object.entries({
+      width: 40,
+      // Even, as a staggered isometric world (the Civ2 sets') must be to wrap north to south.
+      height: 26,
+      difficulty: 'Chieftain',
+      seats: SEATS,
+    }).forEach(([option, value]) =>
+      receivers.get('setOption')!({ name: option, value })
+    );
+
+    receivers.get('start')!(null);
+
+    if (!(await until(() => turns >= TURNS))) {
+      throw new Error(
+        `the game never reached turn ${TURNS}: ${JSON.stringify({
+          turn: turns,
+          aiFailures,
+          workerErrors: workerErrors(),
+        })}`
+      );
+    }
+
+    const written = saved();
+
+    writeFileSync(file, JSON.stringify(written));
+
+    report({
+      set: SET,
+      offered: (offered.addOns ?? []).map(({ id }: { id: string }) => id),
+      offeredFor:
+        pluginSets.addOns.find(({ id }) => id === 'culture')?.sets ?? [],
+      present: present(),
+      culture: culture(),
+      territorySent: territorySent(),
+      turnsPlayed: turns,
+      players: defaultGame.players
+        .entries()
+        .filter((player) => defaultGame.cities.getByPlayer(player).length > 0)
+        .length,
+      addOns: written.addOns ?? null,
+      inManifest: written.engine.plugins['@civ-clone/culture'] ?? null,
+      saved: Object.keys(written.registries).filter((name) =>
+        /^(core-territory|base-yield-culture|culture):/.test(name)
+      ),
+      uiPackages: (() => {
+        const data = sent.find(({ channel }) => channel === 'gameData')?.data;
+
+        return data?.objects?.[data.hierarchy?.['#ref']]?.uiPackages ?? null;
+      })(),
+      workerErrors: workerErrors(),
+      aiFailures,
+    });
+
+    return;
+  }
+
+  const read = JSON.parse(readFileSync(file, 'utf8'));
+
+  let loadedAs: ReturnType<typeof culture> | null = null;
+
+  onLoaded = () => {
+    loadedAs ??= culture();
+  };
+
+  receivers.get('load')!({ data: JSON.stringify(read) });
+
+  await until(loadFinished);
+
+  const failure = loadFailure();
+
+  if (failure !== null) {
+    report({ failure, present: present() });
+
+    return;
+  }
+
+  const atLoad = loadedAs ?? culture(),
+    turnsAtLoad = turns,
+    playedOn = await until(() => turns >= turnsAtLoad + 5);
+
+  report({
+    failure,
+    playedOn,
+    present: present(),
+    atLoad,
+    later: culture(),
+    workerErrors: workerErrors(),
+    aiFailures,
+  });
+})().catch((error: Error) => {
+  process.stdout.write(
+    `\n${JSON.stringify({ error: error.message, stack: error.stack })}\n`
+  );
+  process.exit(1);
+});
