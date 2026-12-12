@@ -40,9 +40,9 @@ export const register = (game: Game): void => {
       'base-yield-culture:city/destroyed/store',
       new Effect((city: City): void => {
         const stores = game.extension(cultureStores),
-          store = stores.entries().find((entry) => entry.city() === city);
+          store = stores.getByCity(city);
 
-        if (store !== undefined) {
+        if (store !== null) {
           stores.unregister(store);
         }
       })

@@ -8,33 +8,33 @@ import Tile from '@civ-clone/core-world/Tile';
  *  taken takes its territory with it.
  */
 export declare class TileOwner extends DataObject {
-    private _city;
-    private _tile;
-    constructor(tile: Tile, city: City);
-    city(): City;
-    player(): Player;
-    tile(): Tile;
+  private _city;
+  private _tile;
+  constructor(tile: Tile, city: City);
+  city(): City;
+  player(): Player;
+  tile(): Tile;
 }
 /** Every tile held, by its tile and by its city, so asking who holds a tile is a lookup. */
 export declare class TileOwnerRegistry extends EntityRegistry<TileOwner> {
-    private _byCity;
-    private _byTile;
-    constructor();
-    /** `city` holds `tile`, unless another city does already. Returns whether it now does. */
-    claim(tile: Tile, city: City): boolean;
-    /** The city holding `tile`, if any does. */
-    cityOf(tile: Tile): City | null;
-    /** The player holding `tile`, through one of their cities, if any does. */
-    ownerOf(tile: Tile): Player | null;
-    register(...owners: TileOwner[]): void;
-    /** `tile` is no longer held, by any city. */
-    release(tile: Tile): void;
-    /** Every tile `city` holds. */
-    releaseCity(city: City): void;
-    /** The tiles `city` holds, in the order it came to hold them. */
-    tilesOf(city: City): Tile[];
-    unregister(...owners: TileOwner[]): void;
+  private _byCity;
+  private _byTile;
+  constructor();
+  /** `city` holds `tile`, unless another city does already. Returns whether it now does. */
+  claim(tile: Tile, city: City): boolean;
+  /** The city holding `tile`, if any does. */
+  cityOf(tile: Tile): City | null;
+  /** The player holding `tile`, through one of their cities, if any does. */
+  ownerOf(tile: Tile): Player | null;
+  register(...owners: TileOwner[]): void;
+  /** `tile` is no longer held, by any city. */
+  release(tile: Tile): void;
+  /** Every tile `city` holds. */
+  releaseCity(city: City): void;
+  /** The tiles `city` holds, in the order it came to hold them. */
+  tilesOf(city: City): Tile[];
+  unregister(...owners: TileOwner[]): void;
 }
 /** Who holds each tile, saved with the game. */
-export declare const tileOwners: import("@civ-clone/core-game/Extension").Extension<TileOwnerRegistry>;
+export declare const tileOwners: import('@civ-clone/core-game/Extension').Extension<TileOwnerRegistry>;
 export default TileOwner;

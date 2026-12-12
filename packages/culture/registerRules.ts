@@ -32,6 +32,7 @@ import Player from '@civ-clone/core-player/Player';
 import Temple from '@civ-clone/base-city-improvement-temple/Temple';
 import Tile from '@civ-clone/core-world/Tile';
 import TileReassigned from '@civ-clone/core-city/Rules/TileReassigned';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import Yield from '@civ-clone/core-yield/Yield';
 import { buildCost } from '@civ-clone/core-city-build/Rules/BuildCost';
@@ -40,6 +41,16 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 
 type ImprovementType = typeof CityImprovement;
+
+// Each game's cities' room to grow, by the game, for what reads it outside the rules: the data the client is sent.
+const growthOf = new WeakMap<Game, Map<City, boolean>>();
+
+/**
+ * Whether `city` has a tile it could grow into, as of the start of its player's turn, without searching for one: the
+ *  search is done once a turn, not each time the city is sent. `null` before its first turn.
+ */
+export const canGrow = (city: City, game: Game = defaultGame): boolean | null =>
+  growthOf.get(game)?.get(city) ?? null;
 
 /** The culture rules of the tickable Culture add-on, and its computer players' strategy, in `game`. */
 export const register = (game: Game): void => {
@@ -88,8 +99,8 @@ export const register = (game: Game): void => {
             workedTile.tile()
           );
         }),
-    // A city that holds no tile holds its first: one founded before the game had territory, or made other than by
-    //  founding (a hut's).
+    // A city that holds no tile holds its first: one founded before the game had territory, as one loaded from a save
+    //  made before Culture was ticked would be, if a set could add it.
     ensureFounded = (city: City): void => {
       if (owners.tilesOf(city).length === 0) {
         found(game, city);
@@ -112,7 +123,9 @@ export const register = (game: Game): void => {
 
       store.spend(cost);
       owners.claim(tile, city);
-    };
+    },
+    // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
+    canGrow = new Map<City, boolean>();
 
   game.availableCityBuildItems.register(Monument);
   game.classes.register(Monument);
@@ -129,12 +142,20 @@ export const register = (game: Game): void => {
     // A city gone holds nothing.
     new CityDestroyed(
       'culture:city/destroyed/territory',
-      new Effect((city: City): void => owners.releaseCity(city))
+      new Effect((city: City): void => {
+        owners.releaseCity(city);
+        canGrow.delete(city);
+      })
     ),
     // A city taken takes its tiles to its new player: the old player's cities stop working them, and it stops working
     //  any of theirs.
     new Captured(
       'culture:city/captured/territory',
+      new Effect((): void => releaseHeldTiles())
+    ),
+    // And so does one that changes hands otherwise, in a civil war.
+    new Transferred(
+      'culture:city/transferred/territory',
       new Effect((): void => releaseHeldTiles())
     ),
     // At the start of each of their turns, each of a player's cities buys a tile with its culture, if it has enough.
@@ -145,6 +166,11 @@ export const register = (game: Game): void => {
 
         cities.forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
+        // However a tile came to be held by another player, none of theirs stays worked by these cities.
+        releaseHeldTiles();
+        cities.forEach((city) =>
+          canGrow.set(city, nextTile(game, city) !== null)
+        );
       })
     ),
     // A tile another player holds can't be worked.
@@ -190,6 +216,8 @@ export const register = (game: Game): void => {
       )
     )
   );
+
+  growthOf.set(game, canGrow);
 
   game.strategies.register(
     new BuildMonument(

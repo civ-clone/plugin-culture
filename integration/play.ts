@@ -226,6 +226,40 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       // Cities that have bought a tile with culture.
       grown: stores.filter((store) => store.spentOn() > 0).length,
       tilesBought: stores.reduce((sum, store) => sum + store.spentOn(), 0),
+      // Whether each registry's lookups agree with its entries: after a load, the lookups are rebuilt as each is
+      //  registered again.
+      lookupsAgree: (() => {
+        const ownerHandle = extensionNamed('core-territory:owners'),
+          storeHandle = extensionNamed('base-yield-culture:stores');
+
+        if (ownerHandle === null || storeHandle === null) {
+          return true;
+        }
+
+        const ownerRegistry = defaultGame.extension(ownerHandle) as any,
+          storeRegistry = defaultGame.extension(storeHandle) as any;
+
+        return (
+          owners.every(
+            (owner) =>
+              ownerRegistry.cityOf(owner.tile()) === owner.city() &&
+              ownerRegistry.ownerOf(owner.tile()) === owner.city().player()
+          ) &&
+          cities.every(
+            (city) =>
+              JSON.stringify(ownerRegistry.tilesOf(city).map(where).sort()) ===
+              JSON.stringify(
+                owners
+                  .filter((owner) => owner.city() === city)
+                  .map((owner) => where(owner.tile()))
+                  .sort()
+              )
+          ) &&
+          stores.every(
+            (store) => storeRegistry.getByCity(store.city()) === store
+          )
+        );
+      })(),
     };
   },
   // Whether the page was sent a city's territory: in any hand-over, any city's.
@@ -244,8 +278,48 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       .filter(({ channel }) => channel === 'workerError')
       .map(({ data }) => data);
 
-console.error = () => {};
+// What the game logs as an error, kept rather than printed: one from the add-on's own data or rules is a failure.
+const logged: string[] = [];
+
+console.error = (...args: unknown[]) => {
+  logged.push(
+    args.map((arg) => String((arg as Error)?.stack ?? arg)).join(' ')
+  );
+};
 console.warn = () => {};
+
+// Cities that changed hands or were lost, once the add-on is in the game: without any, the checks that territory
+//  follows a city weren't put to the test.
+const changes = { captured: 0, destroyed: 0, transferred: 0 },
+  countChanges = async (): Promise<void> => {
+    const { default: Effect } = await import('@civ-clone/core-rule/Effect'),
+      { default: Captured } = await import(
+        '@civ-clone/core-city/Rules/Captured'
+      ),
+      { default: Destroyed } = await import(
+        '@civ-clone/core-city/Rules/Destroyed'
+      ),
+      { default: Transferred } = await import(
+        '@civ-clone/core-city/Rules/Transferred'
+      );
+
+    defaultGame.rules.register(
+      new Captured(
+        'culture-integration:city/captured/count',
+        new Effect(() => void changes.captured++)
+      ),
+      new Destroyed(
+        'culture-integration:city/destroyed/count',
+        new Effect(() => void changes.destroyed++)
+      ),
+      new Transferred(
+        'culture-integration:city/transferred/count',
+        new Effect(() => void changes.transferred++)
+      )
+    );
+  },
+  addOnErrors = (): string[] =>
+    logged.filter((line) => /culture|territor|TileOwner/i.test(line));
 
 const withoutCulture = {
   ...pluginSets,
@@ -269,6 +343,7 @@ new Game(
       id: SET,
       addOns: scenario === 'ticked' ? ['culture', ...ALSO] : ALSO,
     });
+    await countChanges();
 
     Object.entries({
       width: 40,
@@ -320,6 +395,8 @@ new Game(
         return data?.objects?.[data.hierarchy?.['#ref']]?.uiPackages ?? null;
       })(),
       workerErrors: workerErrors(),
+      addOnErrors: addOnErrors(),
+      changes,
       aiFailures,
     });
 
@@ -357,6 +434,7 @@ new Game(
     atLoad,
     later: culture(),
     workerErrors: workerErrors(),
+    addOnErrors: addOnErrors(),
     aiFailures,
   });
 })().catch((error: Error) => {

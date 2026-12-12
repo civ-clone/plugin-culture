@@ -120,13 +120,6 @@ const plainFile = path.join(directory, 'plain.json'),
   missing = play('load-missing', tickedFile),
   missingPlain = play('load-missing', plainFile);
 
-[plain, ticked, loaded].forEach((result) => {
-  if (result.error) {
-    process.stderr.write(`${result.error}\n${result.stack}\n`);
-    process.exit(1);
-  }
-});
-
 const NOTHING = { monument: false, rules: 0 },
   { culture } = ticked;
 
@@ -154,6 +147,8 @@ const withOthers = plain.offered.filter((id) => id !== 'culture'),
 const sound = (result) =>
   result.error === undefined &&
   result.workerErrors.length === 0 &&
+  result.addOnErrors.length === 0 &&
+  result.culture.lookupsAgree &&
   result.culture.homeless === 0 &&
   result.culture.heldByGone === 0 &&
   result.culture.workedAcross === 0 &&
@@ -209,13 +204,16 @@ const checks = [
       loaded.later.homeless +
         loaded.later.heldByGone +
         loaded.later.workedAcross,
+      loaded.atLoad.lookupsAgree && loaded.later.lookupsAgree,
     ],
-    [null, true, true, true, 0, 0],
+    [null, true, true, true, 0, 0, true],
   ],
   [
     'a save made with it is refused by a game without it, and one made without it is unaffected',
     [
-      missing.failure !== null,
+      typeof missing.failure === 'string' &&
+        (/"culture" add-on/.test(missing.failure) ||
+          /not loaded: .*@civ-clone\/culture\b/.test(missing.failure)),
       loadedPlain.failure,
       loadedPlain.present,
       missingPlain.failure,
@@ -223,9 +221,21 @@ const checks = [
     [true, null, NOTHING, null],
   ],
   [
-    'the worker reported no errors',
-    [plain.workerErrors.length, ticked.workerErrors.length],
-    [0, 0],
+    'the worker reported no errors, and logged none from the add-on',
+    [
+      plain.workerErrors.length,
+      ticked.workerErrors.length,
+      ticked.addOnErrors,
+      loaded.addOnErrors,
+    ],
+    [0, 0, [], []],
+  ],
+  [
+    'no Monument fails to be built, or uses up a computer player’s turn',
+    [...ticked.aiFailures, ...loaded.aiFailures].filter((failure) =>
+      /Monument/.test(failure)
+    ),
+    [],
   ],
   ...others.map(([set, result]) => [
     `${set}: played with it ticked, its borders hold`,
@@ -271,9 +281,11 @@ process.stdout.write(
     culture.tilesBought
   } bought with culture by ${culture.grown} cities; ${
     culture.monuments
-  } Monuments; ${plain.players} players with cities unticked, ${
-    ticked.players
-  } ticked; ${others
+  } Monuments; cities captured ${ticked.changes.captured}, destroyed ${
+    ticked.changes.destroyed
+  }, transferred ${ticked.changes.transferred}; ${
+    plain.players
+  } players with cities unticked, ${ticked.players} ticked; ${others
     .map(
       ([set, result]) =>
         `${set}: ${result.culture.tilesBought} tiles bought, ${result.culture.monuments} Monuments`

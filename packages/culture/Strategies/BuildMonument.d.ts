@@ -11,11 +11,16 @@ import { UnitRegistry } from '@civ-clone/core-unit/UnitRegistry';
  *  own choice has it. The cheap checks come first, and what the city can build, which asks the rules, last.
  */
 export declare class BuildMonument extends Strategy {
-    private _cityGrowths;
-    private _cityImprovements;
-    private _units;
-    constructor(ruleRegistry: RuleRegistry, cityGrowths: CityGrowthRegistry, cityImprovements: CityImprovementRegistry, units: UnitRegistry);
-    handles(action: PlayerAction): boolean;
-    attempt(action: PlayerAction<CityBuild>): boolean;
+  private _cityGrowths;
+  private _cityImprovements;
+  private _units;
+  constructor(
+    ruleRegistry: RuleRegistry,
+    cityGrowths: CityGrowthRegistry,
+    cityImprovements: CityImprovementRegistry,
+    units: UnitRegistry
+  );
+  handles(action: PlayerAction): boolean;
+  attempt(action: PlayerAction<CityBuild>): boolean;
 }
 export default BuildMonument;

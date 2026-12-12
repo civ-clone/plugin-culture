@@ -42,6 +42,11 @@ class CultureStoreRegistry extends EntityRegistry_1.EntityRegistry {
         super(CultureStore);
         this._byCity = new Map();
     }
+    /** The city's store, if it has one yet. */
+    getByCity(city) {
+        var _a;
+        return (_a = this._byCity.get(city)) !== null && _a !== void 0 ? _a : null;
+    }
     /** The city's store, made the first time it is asked for, so a city from before has one too. */
     forCity(city) {
         const existing = this._byCity.get(city);
