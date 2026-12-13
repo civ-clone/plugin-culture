@@ -1,6 +1,12 @@
 import './lib/renderer';
 import BuyTile from '@civ-clone/culture/PlayerActions/BuyTile';
 import { contributed } from './lib/contributions';
+import {
+  ADDITIONAL_TILE_GOLD,
+  BASE_TILE_GOLD,
+  FIRST_TILE_CULTURE,
+  MAXIMUM_DISTANCE,
+} from '@civ-clone/culture/numbers';
 import { expect } from 'chai';
 import i18next from 'i18next';
 
@@ -184,5 +190,38 @@ describe("ui-culture: the notice of a hut a city's borders take in", (): void =>
     expect(notice(ctx, goodyHut, city, null, [own])?.key).to.equal(
       'Culture.hut-claimed.Nothing'
     );
+  });
+});
+
+describe("ui-culture: Culture's Civilopedia page", (): void => {
+  before(async (): Promise<void> => {
+    if (!i18next.isInitialized) {
+      await i18next.init({ lng: 'en', defaultNS: 'default', ns: ['default'] });
+    }
+    await import('../translations/en');
+  });
+
+  it("should say the add-on's numbers as they are, through the values its entry is given", async (): Promise<void> => {
+    await handler();
+
+    const [entry] = (
+        contributed.get('@civ-clone/ui-culture').civilopedia as () => {
+          values: Record<string, number>;
+        }[]
+      )(),
+      text = i18next.t('Civilopedia.text.Culture', entry.values);
+
+    expect(entry.values).to.eql({
+      firstTile: FIRST_TILE_CULTURE,
+      reach: MAXIMUM_DISTANCE,
+      firstTileGold: BASE_TILE_GOLD,
+      moreGold: ADDITIONAL_TILE_GOLD,
+    });
+    expect(text).not.to.include('{{');
+    expect(text).to.include(`up to ${MAXIMUM_DISTANCE} tiles away`);
+    expect(text).to.include(
+      `: ${BASE_TILE_GOLD} for your first, ${ADDITIONAL_TILE_GOLD} more for each after it`
+    );
+    expect(text).to.include(`The first tile costs ${FIRST_TILE_CULTURE} `);
   });
 });

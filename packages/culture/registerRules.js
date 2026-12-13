@@ -55,6 +55,7 @@ const Library_1 = __importDefault(require("@civ-clone/base-city-improvement-libr
 const Philosophy_1 = __importDefault(require("@civ-clone/base-science-advance-philosophy/Philosophy"));
 const Plastics_1 = __importDefault(require("@civ-clone/base-science-advance-plastics/Plastics"));
 const University_1 = __importDefault(require("@civ-clone/base-city-improvement-university/University"));
+const Wonder_1 = __importDefault(require("@civ-clone/core-wonder/Wonder"));
 const cost_1 = require("./lib/cost");
 const BuildPriority_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildPriority"));
 const CanBeWorked_1 = __importDefault(require("@civ-clone/core-city/Rules/CanBeWorked"));
@@ -297,8 +298,14 @@ const register = (game) => {
         yield: Culture_1.default,
         value: culture,
     }))), 
-    // And each other Wonder in the city.
-    new Yield_1.default('culture:city/yield/wonders', new Criterion_1.default((city) => otherWonders(city) > 0), new Effect_1.default((city) => new Culture_1.default(otherWonders(city) * numbers_1.WONDER_CULTURE, 'culture:wonders'))));
+    // And each other Wonder in the city: said on every Wonder's page but those of culture, which say their own.
+    new Yield_1.default('culture:city/yield/wonders', new Criterion_1.default((city) => otherWonders(city) > 0), new Effect_1.default((city) => new Culture_1.default(otherWonders(city) * numbers_1.WONDER_CULTURE, 'culture:wonders')), new Description_1.default({
+        type: 'city_yield',
+        subject: Wonder_1.default,
+        yield: Culture_1.default,
+        value: numbers_1.WONDER_CULTURE,
+        notOn: exports.cultureWonders,
+    })));
     growthOf.set(game, canGrow);
     game.strategies.register(new BuyTileStrategy_1.default(game, buy), new BuildMonument_1.default(game.rules, game.cityGrowth, game.cityImprovements, game.units));
 };

@@ -471,14 +471,21 @@ export const register = (game: Game): void => {
           })
         )
     ),
-    // And each other Wonder in the city.
+    // And each other Wonder in the city: said on every Wonder's page but those of culture, which say their own.
     new CityYield(
       'culture:city/yield/wonders',
       new Criterion((city: City): boolean => otherWonders(city) > 0),
       new Effect(
         (city: City): Yield =>
           new Culture(otherWonders(city) * WONDER_CULTURE, 'culture:wonders')
-      )
+      ),
+      new Description({
+        type: 'city_yield',
+        subject: Wonder,
+        yield: Culture,
+        value: WONDER_CULTURE,
+        notOn: cultureWonders,
+      })
     )
   );
 
