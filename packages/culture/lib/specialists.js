@@ -28,7 +28,11 @@ class ForcedSpecialists extends DataObject_1.DataObject {
         return this._city;
     }
     remove(specialist) {
-        this._specialists = this._specialists.filter((candidate) => candidate !== specialist);
+        this.retain((candidate) => candidate !== specialist);
+    }
+    /** Keeps only the specialists `keep` says to. */
+    retain(keep) {
+        this._specialists = this._specialists.filter(keep);
     }
     specialists() {
         return this._specialists.slice();
@@ -36,14 +40,38 @@ class ForcedSpecialists extends DataObject_1.DataObject {
 }
 exports.ForcedSpecialists = ForcedSpecialists;
 class ForcedSpecialistsRegistry extends EntityRegistry_1.EntityRegistry {
-    constructor() {
+    constructor(specialists) {
         super(ForcedSpecialists);
         this._byCity = new Map();
+        this._specialists = specialists;
     }
-    /** The city's, if Culture has forced any of its citizens to be specialists. */
+    /**
+     * Each city's, of the specialists still as Culture forced them: one a player has since changed or put to work, or
+     *  that its city's rules have taken away, is forgotten, so a save holds none that's gone, and a city with none left
+     *  is forgotten too.
+     */
+    entries() {
+        super
+            .entries()
+            .forEach((forced) => this.prune(forced));
+        return super.entries();
+    }
+    /** The city's, if Culture has forced any of its citizens to be specialists that are still as it forced them. */
     getByCity(city) {
         var _a;
+        const forced = this._byCity.get(city);
+        if (forced === undefined) {
+            return null;
+        }
+        this.prune(forced);
         return (_a = this._byCity.get(city)) !== null && _a !== void 0 ? _a : null;
+    }
+    prune(forced) {
+        const current = this._specialists.getByCity(forced.city());
+        forced.retain((specialist) => current.includes(specialist));
+        if (forced.specialists().length === 0) {
+            this.unregister(forced);
+        }
     }
     register(...entries) {
         super.register(...entries);
@@ -61,34 +89,20 @@ class ForcedSpecialistsRegistry extends EntityRegistry_1.EntityRegistry {
 exports.ForcedSpecialistsRegistry = ForcedSpecialistsRegistry;
 /** The specialists Culture has forced in each city, saved with the game. */
 exports.forcedSpecialists = (0, Extension_1.defineExtension)('culture:forced-specialists', {
-    create: () => new ForcedSpecialistsRegistry(),
+    create: (game) => new ForcedSpecialistsRegistry(game.specialists),
     disposition: 'state',
 });
-// `city`'s specialists that Culture forced and that are still as they were made: none a player has since changed or
-//  put to work. Those gone are forgotten, and so is the city once none is left.
-const stillForced = (game, city) => {
-    const registry = game.extension(exports.forcedSpecialists), forced = registry.getByCity(city);
-    if (forced === null) {
-        return [];
-    }
-    const current = game.specialists.getByCity(city);
-    forced
-        .specialists()
-        .filter((specialist) => !current.includes(specialist))
-        .forEach((specialist) => forced.remove(specialist));
-    if (forced.specialists().length === 0) {
-        registry.unregister(forced);
-    }
-    return forced.specialists();
-};
 /**
  * Keeps the specialists `city` has now that it didn't have `before` as Culture's doing: made of citizens its rules
  *  found no tile for, as Culture took one from them or kept one from them.
  */
 const recordForced = (game, city, before) => {
-    const made = game.specialists
-        .getByCity(city)
-        .filter((specialist) => !before.includes(specialist));
+    const after = game.specialists.getByCity(city), 
+    // As many as there are more of: a set that replaces a specialist as it places citizens (Civ2's, for one of a kind
+    //  the city may no longer have) makes a new one that isn't Culture's doing.
+    made = after
+        .filter((specialist) => !before.includes(specialist))
+        .slice(0, Math.max(0, after.length - before.length));
     if (made.length === 0 || city.destroyed()) {
         return;
     }
@@ -142,16 +156,18 @@ const workable = (game, city, tile) => tile !== city.tile() &&
  *  player chose, or has changed since, are left as they are.
  */
 const workClaimed = (game, city, tile) => {
+    var _a;
     if (!workable(game, city, tile)) {
         return;
     }
-    const [specialist] = stillForced(game, city);
-    if (specialist === undefined) {
+    const registry = game.extension(exports.forcedSpecialists), forced = registry.getByCity(city), [specialist] = (_a = forced === null || forced === void 0 ? void 0 : forced.specialists()) !== null && _a !== void 0 ? _a : [];
+    if (forced === null || specialist === undefined) {
         return;
     }
-    game.extension(exports.forcedSpecialists).getByCity(city).remove(specialist);
-    stillForced(game, city);
+    forced.remove(specialist);
     game.specialists.unregister(specialist);
+    // None left: the city is forgotten.
+    registry.getByCity(city);
     game.workedTiles.register(new WorkedTile_1.default(tile, city));
 };
 exports.workClaimed = workClaimed;

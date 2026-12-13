@@ -3,6 +3,7 @@ import { DataObject } from '@civ-clone/core-data-object/DataObject';
 import { EntityRegistry } from '@civ-clone/core-registry/EntityRegistry';
 import Game from '@civ-clone/core-game/Game';
 import Specialist from '@civ-clone/core-city/Specialist';
+import { SpecialistRegistry } from '@civ-clone/core-city/SpecialistRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 /**
  * The specialists a city's rules made of its citizens because Culture's borders left them no tile (plugin-culture#9):
@@ -16,13 +17,23 @@ export declare class ForcedSpecialists extends DataObject {
   add(...specialists: Specialist[]): void;
   city(): City;
   remove(specialist: Specialist): void;
+  /** Keeps only the specialists `keep` says to. */
+  retain(keep: (specialist: Specialist) => boolean): void;
   specialists(): Specialist[];
 }
 export declare class ForcedSpecialistsRegistry extends EntityRegistry<ForcedSpecialists> {
   private _byCity;
-  constructor();
-  /** The city's, if Culture has forced any of its citizens to be specialists. */
+  private _specialists;
+  constructor(specialists: SpecialistRegistry);
+  /**
+   * Each city's, of the specialists still as Culture forced them: one a player has since changed or put to work, or
+   *  that its city's rules have taken away, is forgotten, so a save holds none that's gone, and a city with none left
+   *  is forgotten too.
+   */
+  entries(): ForcedSpecialists[];
+  /** The city's, if Culture has forced any of its citizens to be specialists that are still as it forced them. */
   getByCity(city: City): ForcedSpecialists | null;
+  private prune;
   register(...entries: ForcedSpecialists[]): void;
   unregister(...entries: ForcedSpecialists[]): void;
 }

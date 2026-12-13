@@ -180,6 +180,32 @@ const setUp = async () => {
   };
 };
 
+// `game` saved, and loaded into a new game with the same rules.
+const reload = (game: Game): Game => {
+  const loaded = new Game();
+
+  setRules(loaded);
+  hydrate(JSON.parse(JSON.stringify(save(game))), loaded);
+
+  return loaded;
+};
+
+// The loaded game's city's borders take in a tile with culture, at its player's turn start.
+const growLoaded = (loaded: Game): Tile => {
+  const [city] = loaded.cities.entries(),
+    owners = loaded.extension(tileOwners),
+    before = owners.tilesOf(city!);
+
+  loaded.extension(cultureStores).forCity(city!).add(tileCost(0));
+  loaded.rules.process(TurnStart, city!.player());
+
+  const [claimed] = owners
+    .tilesOf(city!)
+    .filter((tile: Tile): boolean => !before.includes(tile));
+
+  return claimed;
+};
+
 // Entities are compared by identity, as plain marks: a failing deep comparison of them walks the whole game.
 describe('culture: citizens back to work as borders grow', (): void => {
   it('should put a citizen made an Entertainer as its tile stopped being its player’s to work on a tile its borders take in', async (): Promise<void> => {
@@ -264,28 +290,56 @@ describe('culture: citizens back to work as borders grow', (): void => {
     expect(game.specialists.getByCity(city)).to.have.length(0);
   });
 
-  it('should keep which specialists Culture forced through a save', async (): Promise<void> => {
+  it('should keep which specialists Culture forced through a save, and put them to work after it', async (): Promise<void> => {
     const { game, loseTile } = await setUp();
 
     loseTile();
 
-    const loaded = new Game();
-
-    setRules(loaded);
-    hydrate(JSON.parse(JSON.stringify(save(game))), loaded);
-
-    const [city] = loaded.cities.entries(),
-      [forced] = loaded.extension(forcedSpecialists).entries();
-
-    expect(forced.city() === city).to.equal(true);
     expect(
-      forced
+      JSON.stringify(save(game)).includes('"type":"ForcedSpecialists"')
+    ).to.equal(true);
+
+    const loaded = reload(game),
+      [city] = loaded.cities.entries(),
+      forced = loaded.extension(forcedSpecialists).getByCity(city!);
+
+    expect(forced !== null && forced.city() === city).to.equal(true);
+    expect(
+      forced!
         .specialists()
         .map((specialist) =>
           loaded.specialists.getByCity(city!).includes(specialist)
         )
     ).to.eql([true]);
-    expect(forced.specialists()).to.have.length(1);
+
+    const claimed = growLoaded(loaded);
+
+    expect(loaded.workedTiles.getByTile(claimed)?.city() === city).to.equal(
+      true
+    );
+    expect(loaded.specialists.getByCity(city!)).to.have.length(0);
+  });
+
+  it('should save none of the specialists Culture forced that are gone, and put none to work after loading', async (): Promise<void> => {
+    const { game, loseTile } = await setUp(),
+      forced = loseTile();
+
+    // The city's rules take it away, as the city shrinks.
+    game.specialists.unregister(forced);
+
+    const saved = JSON.stringify(save(game));
+
+    expect(saved.includes('"type":"ForcedSpecialists"')).to.equal(false);
+
+    const loaded = reload(game),
+      [loadedCity] = loaded.cities.entries();
+
+    expect(loaded.extension(forcedSpecialists).entries()).to.have.length(0);
+
+    const claimed = growLoaded(loaded);
+
+    expect(loaded.workedTiles.getByTile(claimed) === null).to.equal(true);
+    expect(loaded.specialists.getByCity(loadedCity!)).to.have.length(0);
   });
 
   it('should forget the specialists Culture forced in a city that is destroyed', async (): Promise<void> => {
