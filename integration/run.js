@@ -329,6 +329,21 @@ checks.push([
   [0, 0, ...others.map(() => 0)],
 ]);
 
+// Culture from more of the sets' buildings, and the Wonders of culture offered as their advances are known
+//  (plugin-culture#11).
+const games = [culture, ...others.map(([, result]) => result.culture)].concat(
+  together === null ? [] : [together.culture]
+);
+
+checks.push([
+  'a Library adds 1 culture to a city in every set, and the Marble Temple is offered to a city exactly when its player knows Philosophy',
+  [
+    games.map((result) => result.libraryCulture),
+    games.map((result) => result.marbleTempleMisoffered),
+  ],
+  [games.map(() => 1), games.map(() => 0)],
+]);
+
 checks.push([
   "no unit that fights walks into a treaty partner's borders and keeps the treaty",
   ticked.borders.trespasses,
@@ -376,6 +391,15 @@ process.stdout.write(
   `\nHuts opened by borders: ${hutsClaimed} (${JSON.stringify(
     culture.hutsClaimed
   )} in the first game)\n`
+);
+process.stdout.write(
+  `\nCulture buildings standing (Colosseum, Library, University, Courthouse): ${games
+    .map((result) => result.cultureBuildings)
+    .join(', ')}; cities whose player knows Philosophy: ${games
+    .map((result) => result.philosophyCities)
+    .join(', ')}; Wonders of culture built: ${JSON.stringify(
+    games.map((result) => result.cultureWonders)
+  )}\n`
 );
 process.stdout.write(
   `\nContacts made by borders: ${contactsByTerritory} (${culture.contactsByTerritory} in the first game)\n`

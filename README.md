@@ -4,7 +4,11 @@ Culture and borders as a [civ-clone](https://github.com/civ-clone) plugin, ticke
 rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the sets' own scale.
 
 - A city holds its own tile and those beside it when it's founded.
-- A Monument, a Palace, a Temple or a Cathedral produces culture in its city each turn, and so does each Wonder.
+- A Monument, a Palace, a Temple, a Cathedral, a Colosseum, a Library, a University or a Courthouse produces culture in
+  its city each turn, and so does each Wonder. Four Wonders of culture, one an era, produce the most: the Marble Temple
+  (after Philosophy), the Grand Gallery (Banking), the Grand Museum (Democracy) and the Hilltop Statue (Plastics), which
+  also makes its player's tiles a third cheaper. Each has its picture in the pixel-art packs. In Civ1's sets the computer
+  players don't build them while a person plays, as they build none of Civ1's own (they're given Civ1's instead).
 - Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: 15 culture for
   the first, and more for each after it (`15 + (10n)^1.1`).
 - A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
@@ -32,6 +36,7 @@ Territory itself, which city and so which player holds each tile, is the engine'
 | ------------------------------------------- | ------------------------------------------------------------------------------- |
 | `@civ-clone/base-yield-culture`             | The Culture yield, and each city's store of it.                                 |
 | `@civ-clone/base-city-improvement-monument` | The Monument.                                                                   |
+| `@civ-clone/base-wonder-culture`            | The four Wonders of culture.                                                    |
 | `@civ-clone/culture`                        | The add-on: what makes culture, how borders grow, and the computer players' AI. |
 | `@civ-clone/ui-culture`                     | What the renderer shows of it.                                                  |
 

@@ -3,13 +3,25 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.canGrow = void 0;
+exports.register = exports.canGrow = exports.requiresAdvance = exports.cultureWonders = void 0;
 const numbers_1 = require("./numbers");
 const borders_1 = require("./lib/borders");
 const huts_1 = require("./lib/huts");
 const ActionPerformed_1 = __importDefault(require("@civ-clone/core-goody-hut/Rules/ActionPerformed"));
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
+const Wonders_1 = require("@civ-clone/base-wonder-culture/Wonders");
+const Banking_1 = __importDefault(require("@civ-clone/base-science-advance-banking/Banking"));
+const Requirement_1 = require("@civ-clone/core-requirement/Requirement");
+const Build_1 = __importDefault(require("@civ-clone/core-city-build/Rules/Build"));
 const BuildMonument_1 = __importDefault(require("./Strategies/BuildMonument"));
+const Colosseum_1 = __importDefault(require("@civ-clone/base-city-improvement-colosseum/Colosseum"));
+const Courthouse_1 = __importDefault(require("@civ-clone/base-city-improvement-courthouse/Courthouse"));
+const Democracy_1 = __importDefault(require("@civ-clone/base-science-advance-democracy/Democracy"));
+const Library_1 = __importDefault(require("@civ-clone/base-city-improvement-library/Library"));
+const Philosophy_1 = __importDefault(require("@civ-clone/base-science-advance-philosophy/Philosophy"));
+const Plastics_1 = __importDefault(require("@civ-clone/base-science-advance-plastics/Plastics"));
+const University_1 = __importDefault(require("@civ-clone/base-city-improvement-university/University"));
+const cost_1 = require("./lib/cost");
 const BuildPriority_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildPriority"));
 const CanBeWorked_1 = __importDefault(require("@civ-clone/core-city/Rules/CanBeWorked"));
 const CanFoundCity_1 = __importDefault(require("@civ-clone/core-city/Rules/CanFoundCity"));
@@ -34,6 +46,16 @@ const BuildCost_1 = require("@civ-clone/core-city-build/Rules/BuildCost");
 const CultureStore_1 = require("@civ-clone/base-yield-culture/CultureStore");
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
+/** The Wonders of culture (plugin-culture#11): each with its cost, its culture, and the advance it needs. */
+const wonders = [
+    [Wonders_1.MarbleTemple, numbers_1.MARBLE_TEMPLE_COST, numbers_1.MARBLE_TEMPLE_CULTURE, Philosophy_1.default],
+    [Wonders_1.GrandGallery, numbers_1.GRAND_GALLERY_COST, numbers_1.GRAND_GALLERY_CULTURE, Banking_1.default],
+    [Wonders_1.GrandMuseum, numbers_1.GRAND_MUSEUM_COST, numbers_1.GRAND_MUSEUM_CULTURE, Democracy_1.default],
+    [Wonders_1.HilltopStatue, numbers_1.HILLTOP_STATUE_COST, numbers_1.HILLTOP_STATUE_CULTURE, Plastics_1.default],
+];
+exports.cultureWonders = wonders.map(([WonderType]) => WonderType);
+/** The advance each Wonder of culture needs, as `game.requirements` entries. */
+exports.requiresAdvance = (0, Requirement_1.table)('culture:city/build/requires-advance', 'requires', wonders.map(([WonderType, , , AdvanceType]) => [WonderType, AdvanceType]));
 // Each game's cities' room to grow, by the game, for what reads it outside the rules: the data the client is sent.
 const growthOf = new WeakMap();
 /**
@@ -44,7 +66,11 @@ const canGrow = (city, game = defaultGame_1.defaultGame) => { var _a, _b; return
 exports.canGrow = canGrow;
 /** The culture rules of the tickable Culture add-on, and its computer players' strategy, in `game`. */
 const register = (game) => {
-    const owners = game.extension(TileOwner_1.tileOwners), has = (city, Improvement) => game.cityImprovements
+    const owners = game.extension(TileOwner_1.tileOwners), 
+    // The Wonders of culture in `city`'s, not counted among its other Wonders.
+    otherWonders = (city) => game.wonders
+        .getByCity(city)
+        .filter((wonder) => !exports.cultureWonders.some((WonderType) => wonder instanceof WonderType)).length, has = (city, Improvement) => game.cityImprovements
         .getByCity(city)
         .some((improvement) => improvement instanceof Improvement), 
     // A building's culture, with its line in the Civilopedia.
@@ -74,7 +100,7 @@ const register = (game) => {
     }, 
     // The city buys the next tile it would hold, if its culture covers it: one a turn, as in Civilization V.
     grow = (city) => {
-        const store = game.extension(CultureStore_1.cultureStores).forCity(city), cost = (0, numbers_1.tileCost)(store.spentOn());
+        const store = game.extension(CultureStore_1.cultureStores).forCity(city), cost = (0, cost_1.nextTileCost)(game, city);
         if (store.value() < cost) {
             return;
         }
@@ -94,8 +120,16 @@ const register = (game) => {
     }, 
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
     canGrow = new Map();
-    game.availableCityBuildItems.register(Monument_1.default);
-    game.classes.register(Monument_1.default);
+    game.availableCityBuildItems.register(Monument_1.default, ...exports.cultureWonders);
+    // Each Wonder of culture needs its advance: a rule each, and the Civilopedia says so.
+    game.requirements.add((entry) => entry.relation !== 'requires'
+        ? []
+        : [
+            new Build_1.default(entry.id, entry.subject, new Criterion_1.default((city, BuildItem) => BuildItem === entry.subject), new Effect_1.default((city) => new Criterion_1.default(() => (0, Requirement_1.met)(entry, (target) => game.playerResearch
+                .getBy('player', city.player())
+                .some((research) => research.completed(target)))))),
+        ], ...exports.requiresAdvance);
+    game.classes.register(Monument_1.default, ...exports.cultureWonders);
     game.rules.register(
     // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
     //  tile to work, which it may only take from the city's territory.
@@ -173,13 +207,27 @@ const register = (game) => {
         return holder === null || holder === player;
     })), 
     // The Monument: any city can build it.
-    ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), new BuildPriority_1.default('culture:city/build-priority/monument', new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Monument_1.default &&
+    ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), 
+    // The Wonders of culture: what each costs. Each is offered once its player knows its advance (`requiresAdvance`),
+    //  and built once in the world, as the sets' Wonders are, by the sets' own rules for any Wonder.
+    ...wonders.flatMap(([WonderType, cost]) => (0, BuildCost_1.buildCost)(WonderType, cost, 'culture:city/build-cost')), new BuildPriority_1.default('culture:city/build-priority/monument', new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Monument_1.default &&
         game.cityGrowth.getByCity(cityBuild.city()).size() >=
             numbers_1.MONUMENT_FROM_SIZE), new Effect_1.default(() => numbers_1.MONUMENT_PRIORITY)), 
     // What makes culture: the Monument, and the sets' own Palace, Temple and Cathedral.
     buildingCulture(Monument_1.default, numbers_1.MONUMENT_CULTURE, 'monument'), buildingCulture(Palace_1.default, numbers_1.PALACE_CULTURE, 'palace'), buildingCulture(Temple_1.default, numbers_1.TEMPLE_CULTURE, 'temple'), buildingCulture(Cathedral_1.default, numbers_1.CATHEDRAL_CULTURE, 'cathedral'), 
-    // And each Wonder in the city.
-    new Yield_1.default('culture:city/yield/wonders', new Criterion_1.default((city) => game.wonders.getByCity(city).length > 0), new Effect_1.default((city) => new Culture_1.default(game.wonders.getByCity(city).length * numbers_1.WONDER_CULTURE, 'culture:wonders'))));
+    // And more of the sets' own (plugin-culture#11).
+    buildingCulture(Colosseum_1.default, numbers_1.COLOSSEUM_CULTURE, 'colosseum'), buildingCulture(Library_1.default, numbers_1.LIBRARY_CULTURE, 'library'), buildingCulture(University_1.default, numbers_1.UNIVERSITY_CULTURE, 'university'), buildingCulture(Courthouse_1.default, numbers_1.COURTHOUSE_CULTURE, 'courthouse'), 
+    // The Wonders of culture, each its own.
+    ...wonders.map(([WonderType, , culture]) => new Yield_1.default(`culture:city/yield/${WonderType.name}`, new Criterion_1.default((city) => game.wonders
+        .getByCity(city)
+        .some((wonder) => wonder instanceof WonderType)), new Effect_1.default(() => new Culture_1.default(culture, `culture:${WonderType.name}`)), new Description_1.default({
+        type: 'city_yield',
+        subject: WonderType,
+        yield: Culture_1.default,
+        value: culture,
+    }))), 
+    // And each other Wonder in the city.
+    new Yield_1.default('culture:city/yield/wonders', new Criterion_1.default((city) => otherWonders(city) > 0), new Effect_1.default((city) => new Culture_1.default(otherWonders(city) * numbers_1.WONDER_CULTURE, 'culture:wonders'))));
     growthOf.set(game, canGrow);
     game.strategies.register(new BuildMonument_1.default(game.rules, game.cityGrowth, game.cityImprovements, game.units));
 };

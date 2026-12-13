@@ -8,7 +8,7 @@ import Game from '@civ-clone/core-game/Game';
 import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { canGrow } from './registerRules';
-import { tileCost } from './numbers';
+import { nextTileCost } from './lib/cost';
 
 /** A city's culture, as a client shows it. */
 export type CityCulture = {
@@ -29,7 +29,7 @@ export const cityCulture = (
 
   return {
     stored: store?.value() ?? 0,
-    cost: tileCost(store?.spentOn() ?? 0),
+    cost: nextTileCost(game, city),
     // Before its first turn, a city has room: it has just been founded.
     canGrow: canGrow(city, game) ?? true,
   };

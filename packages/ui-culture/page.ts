@@ -3,6 +3,10 @@ import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import cityCultureSection from './CityCulture';
 import culture from './art/culture.png';
+import grandGallery from './art/wonders/grandgallery.png';
+import grandMuseum from './art/wonders/grandmuseum.png';
+import hilltopStatue from './art/wonders/hilltopstatue.png';
+import marbleTemple from './art/wonders/marbletemple.png';
 import drawCulture, { CULTURE_DRAWING_VERSION } from './drawCulture';
 import { landmarkLooks } from '@civ-clone/ui-map/lib/landmarkLooks';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
@@ -12,7 +16,9 @@ import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
  * Culture's page part, loaded in a game that has it:
  *  - Culture gets a row in the city screen, after Faith's place, and the city screen a section with the city's tiles
  *    and its next;
- *  - on the 3D map, a city's Monument stands among its houses as a small temple;
+ *  - on the 3D map, a city's Monument stands among its houses as a small temple (a Wonder of culture stands on a site
+ *    of its own, as any Wonder the map has no look for);
+ *  - each Wonder of culture has its picture in each pixel-art pack and Civilization's imported set;
  *  - Culture has its icon, a note of music, in each pixel-art pack and Civilization's imported set; on the 3D map it's
  *    drawn in code, as the map's own yields are (`drawCulture.ts`).
  * The borders themselves are the map's own, drawn from each city's `territory`.
@@ -30,5 +36,14 @@ export default (scope: GameScope): void => {
   scope.register(pluginArt, 'culture-icons', {
     packs: ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart', 'civ1'],
     sprites: { 'city/culture': culture },
+  });
+  scope.register(pluginArt, 'culture-wonders', {
+    packs: ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart', 'civ1'],
+    sprites: {
+      'wonders/marbletemple': marbleTemple,
+      'wonders/grandgallery': grandGallery,
+      'wonders/grandmuseum': grandMuseum,
+      'wonders/hilltopstatue': hilltopStatue,
+    },
   });
 };
