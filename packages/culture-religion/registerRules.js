@@ -36,18 +36,21 @@ exports.religionsOf = religionsOf;
  *  - the Ancestor Tales pantheon belief: each of the player's Shrines makes 1 culture;
  *  - the Temple Chants follower belief: a Temple in a city following the religion makes 2 culture;
  *  - a religion's holy city makes 1 culture, whoever holds it.
- * The beliefs are offered after Religion's own, and a computer player wants them a little more than most.
+ * The beliefs are offered after Religion's own, and a computer player wants them a little more than most (Ancestor
+ *  Tales once it has a Shrine).
  */
 const register = (game, religions = (0, exports.religionsOf)(game)) => {
     game.classes.register(Beliefs_1.AncestorTalesBelief, Beliefs_1.TempleChantsBelief);
     game.extension(BeliefRegistry_1.pantheonBeliefs).register(Beliefs_1.AncestorTalesBelief);
     game.extension(BeliefRegistry_1.religionBeliefs).register(Beliefs_1.TempleChantsBelief);
-    const state = (0, state_1.stateOf)(game);
-    state === null || state === void 0 ? void 0 : state.weigh(Beliefs_1.AncestorTalesBelief, numbers_1.ANCESTOR_TALES_WEIGHT);
-    state === null || state === void 0 ? void 0 : state.weigh(Beliefs_1.TempleChantsBelief, numbers_1.TEMPLE_CHANTS_WEIGHT);
     const has = (city, Building) => game.cityImprovements
         .getByCity(city)
         .some((improvement) => improvement instanceof Building), culture = (name, gives, value) => new Yield_1.default(`culture-religion:city/yield/${name}`, new Criterion_1.default((city) => gives(city)), new Effect_1.default(() => new Culture_1.default(value, `culture-religion:${name}`)));
+    const state = (0, state_1.stateOf)(game);
+    state === null || state === void 0 ? void 0 : state.weigh(Beliefs_1.AncestorTalesBelief, (player) => game.cities.getByPlayer(player).some((city) => has(city, Shrine_1.default))
+        ? numbers_1.ANCESTOR_TALES_WEIGHT
+        : numbers_1.ANCESTOR_TALES_WEIGHT_WITHOUT_SHRINE);
+    state === null || state === void 0 ? void 0 : state.weigh(Beliefs_1.TempleChantsBelief, numbers_1.TEMPLE_CHANTS_WEIGHT);
     game.rules.register(culture('ancestor-tales', (city) => religions.pantheonBelief(city.player()) === Beliefs_1.AncestorTalesBelief &&
         has(city, Shrine_1.default), numbers_1.ANCESTOR_TALES_CULTURE), culture('temple-chants', (city) => has(city, Temple_1.default) && religions.follows(city, Beliefs_1.TempleChantsBelief), numbers_1.TEMPLE_CHANTS_CULTURE), culture('holy-city', (city) => religions.holyCity(city), numbers_1.HOLY_CITY_CULTURE));
 };

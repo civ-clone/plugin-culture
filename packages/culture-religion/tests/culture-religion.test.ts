@@ -88,7 +88,7 @@ const setUp = async () => {
 };
 
 describe('Culture and Religion together', (): void => {
-  it('offers its beliefs after Religion’s, as classes a save can name', async (): Promise<void> => {
+  it('offers its beliefs as Religion offers its own, as classes a save can name', async (): Promise<void> => {
     const { game } = await setUp();
 
     expect(game.extension(pantheonBeliefs).entries()).to.include(

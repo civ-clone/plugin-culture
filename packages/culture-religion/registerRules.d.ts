@@ -18,7 +18,8 @@ export declare const religionsOf: (game: Game) => Religions;
  *  - the Ancestor Tales pantheon belief: each of the player's Shrines makes 1 culture;
  *  - the Temple Chants follower belief: a Temple in a city following the religion makes 2 culture;
  *  - a religion's holy city makes 1 culture, whoever holds it.
- * The beliefs are offered after Religion's own, and a computer player wants them a little more than most.
+ * The beliefs are offered after Religion's own, and a computer player wants them a little more than most (Ancestor
+ *  Tales once it has a Shrine).
  */
 export declare const register: (game: Game, religions?: Religions) => void;
 export default register;

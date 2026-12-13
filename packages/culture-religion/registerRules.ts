@@ -1,6 +1,7 @@
 import {
   ANCESTOR_TALES_CULTURE,
   ANCESTOR_TALES_WEIGHT,
+  ANCESTOR_TALES_WEIGHT_WITHOUT_SHRINE,
   HOLY_CITY_CULTURE,
   TEMPLE_CHANTS_CULTURE,
   TEMPLE_CHANTS_WEIGHT,
@@ -60,7 +61,8 @@ export const religionsOf = (game: Game): Religions => ({
  *  - the Ancestor Tales pantheon belief: each of the player's Shrines makes 1 culture;
  *  - the Temple Chants follower belief: a Temple in a city following the religion makes 2 culture;
  *  - a religion's holy city makes 1 culture, whoever holds it.
- * The beliefs are offered after Religion's own, and a computer player wants them a little more than most.
+ * The beliefs are offered after Religion's own, and a computer player wants them a little more than most (Ancestor
+ *  Tales once it has a Shrine).
  */
 export const register = (
   game: Game,
@@ -69,11 +71,6 @@ export const register = (
   game.classes.register(AncestorTalesBelief, TempleChantsBelief);
   game.extension(pantheonBeliefs).register(AncestorTalesBelief);
   game.extension(religionBeliefs).register(TempleChantsBelief);
-
-  const state = stateOf(game);
-
-  state?.weigh(AncestorTalesBelief, ANCESTOR_TALES_WEIGHT);
-  state?.weigh(TempleChantsBelief, TEMPLE_CHANTS_WEIGHT);
 
   const has = (city: City, Building: typeof CityImprovement): boolean =>
       game.cityImprovements
@@ -89,6 +86,15 @@ export const register = (
         new Criterion((city: City): boolean => gives(city)),
         new Effect((): Yield => new Culture(value, `culture-religion:${name}`))
       );
+
+  const state = stateOf(game);
+
+  state?.weigh(AncestorTalesBelief, (player: Player): number =>
+    game.cities.getByPlayer(player).some((city) => has(city, Shrine))
+      ? ANCESTOR_TALES_WEIGHT
+      : ANCESTOR_TALES_WEIGHT_WITHOUT_SHRINE
+  );
+  state?.weigh(TempleChantsBelief, TEMPLE_CHANTS_WEIGHT);
 
   game.rules.register(
     culture(

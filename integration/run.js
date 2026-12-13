@@ -360,7 +360,7 @@ if (together !== null && withOthers.includes('religion')) {
       culture.cultureReligion.rules,
       culture.cultureReligion.offered,
     ],
-    [3, true, [1.25, 1.5], 1, 0, 0, false],
+    [3, true, [true, 1.5], 1, 0, 0, false],
   ]);
 }
 

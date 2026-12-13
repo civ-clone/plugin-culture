@@ -605,7 +605,17 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
         state === null || ancestorTales === null || templeChants === null
           ? null
           : [
-              state.beliefWeight(ancestorTales, player),
+              state.beliefWeight(ancestorTales, player) ===
+                (defaultGame.cityImprovements
+                  .entries()
+                  .some(
+                    (improvement: any) =>
+                      !improvement.city().destroyed() &&
+                      improvement.city().player() === player &&
+                      typeNameOf(improvement.constructor as never) === 'Shrine'
+                  )
+                  ? 1.25
+                  : 0.75),
               state.beliefWeight(templeChants, player),
             ],
       holyCityCulture: measured(),
