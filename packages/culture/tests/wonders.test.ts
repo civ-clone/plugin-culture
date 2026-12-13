@@ -124,6 +124,22 @@ describe('culture: more buildings, and Wonders of culture', (): void => {
     expect(culture() - before).to.equal(1 + 6 + 8 + 10 + 5);
   });
 
+  it("should say in the Civilopedia that every Wonder gives 1, on every Wonder's page but those of culture", async (): Promise<void> => {
+    const { game } = await setUp(),
+      [rule] = game.rules
+        .get(CityYield)
+        .filter((rule) => rule.id() === 'culture:city/yield/wonders'),
+      [effect] = rule.descriptions();
+
+    expect(effect).to.deep.equal({
+      type: 'city_yield',
+      subject: Wonder,
+      yield: Culture,
+      value: 1,
+      notOn: [MarbleTemple, GrandGallery, GrandMuseum, HilltopStatue],
+    });
+  });
+
   it('should let a city build a Wonder of culture only once its player knows its advance', async (): Promise<void> => {
     const { research, mayBuild } = await setUp();
 

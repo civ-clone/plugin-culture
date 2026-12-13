@@ -78,9 +78,9 @@ i18next.addResources('en', 'default', {
     'Culture'
   )}culture in its city each turn, and so does each Wonder. The Wonders of culture produce the most: the Marble Temple, the Grand Gallery, the Grand Museum and the Hilltop Statue, which also makes every tile its player buys with ${yieldMark(
     'Culture'
-  )}culture a third cheaper. Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: the one it would get most from working first, land before water, then the nearer. A tile beside its borders can be bought with ${yieldMark(
+  )}culture a third cheaper. Once a city has gathered enough, it takes the next tile beside its borders, up to {{reach, number}} tiles away: the one it would get most from working first, land before water, then the nearer. A tile beside its borders can be bought with ${yieldMark(
     'Gold'
-  )}gold too, from the city screen: 50 for your first, 5 more for each after it, and more the further it is. The first tile costs 15 ${yieldMark(
+  )}gold too, from the city screen: {{firstTileGold, number}} for your first, {{moreGold, number}} more for each after it, and more the further it is. The first tile costs {{firstTile, number}} ${yieldMark(
     'Culture'
   )}culture, and each after it more. A tile another player holds can’t be worked by your cities, and theirs can’t work yours. A city that is taken takes its tiles with it. With Religion too, a religion’s holy city makes 1 ${yieldMark(
     'Culture'

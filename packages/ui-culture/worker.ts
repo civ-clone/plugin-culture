@@ -4,6 +4,12 @@ import Culture from '@civ-clone/base-yield-culture/Culture';
 import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Monument from '@civ-clone/base-city-improvement-monument/Monument';
+import {
+  ADDITIONAL_TILE_GOLD,
+  BASE_TILE_GOLD,
+  FIRST_TILE_CULTURE,
+  MAXIMUM_DISTANCE,
+} from '@civ-clone/culture/numbers';
 import { contribute } from '@civ-clone/ui-worker-client/contributions';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
@@ -30,7 +36,7 @@ const amountOf = (action: object | null): { amount?: number } => {
 // Culture's worker part, loaded in a game that has it:
 //  - another player's city shows its territory, as last seen, so its borders are drawn as the player's own are;
 //  - what a city has gathered towards its next tile is its player's own: a Diplomat investigating it isn't told;
-//  - Culture is a concept in the Civilopedia, linked to the Monument;
+//  - Culture is a concept in the Civilopedia, linked to the Monument, its numbers the add-on's;
 //  - a hut a city's borders take in is told to its player, with what it gave;
 //  - a player who buys a tile with gold from the city screen does, at the price they were shown, and the page is sent
 //    what changed; one that can't be bought is told, and the city's prices sent again.
@@ -124,5 +130,18 @@ contribute('@civ-clone/ui-culture', {
     },
   },
   ownerOnly: { City: ['culture'] },
-  civilopedia: () => [{ Item: Culture, kind: 'concept', links: [Monument] }],
+  // Its text says the add-on's numbers as they are (plugin-culture#5).
+  civilopedia: () => [
+    {
+      Item: Culture,
+      kind: 'concept',
+      links: [Monument],
+      values: {
+        firstTile: FIRST_TILE_CULTURE,
+        reach: MAXIMUM_DISTANCE,
+        firstTileGold: BASE_TILE_GOLD,
+        moreGold: ADDITIONAL_TILE_GOLD,
+      },
+    },
+  ],
 });
