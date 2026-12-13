@@ -263,6 +263,7 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       }).length,
       // The huts cities' borders took in, by outcome, and those still standing on a tile someone holds.
       hutsClaimed: { ...hutsClaimed },
+      contactsByTerritory: contacts.territory,
       hutsInBorders: defaultGame.goodyHuts
         .entries()
         .filter((goodyHut) =>
@@ -369,6 +370,9 @@ console.warn = () => {};
 // Cities that changed hands or were lost, once the add-on is in the game: without any, the checks that territory
 //  follows a city weren't put to the test.
 const changes = { captured: 0, destroyed: 0, transferred: 0 },
+  // Contact first made by a unit's move with a player none of whose units stand on or beside it, but who holds the
+  //  land it stands on or beside: contact made by borders (plugin-culture#13).
+  contacts = { territory: 0 },
   // Moves by a land unit that fights onto land a treaty partner holds, from somewhere that partner doesn't hold, with
   //  the treaty still in force afterwards: each one a unit walking into a partner's borders without breaking the
   //  treaty, which the rules should never allow (civ-clone/web-renderer#1972). A move that breaks the treaty ends it,
@@ -433,6 +437,68 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
       { holderOf } = await import('@civ-clone/core-territory/TileOwner'),
       fights = await keptOut(),
       peace = await atPeace();
+
+    const { default: Priority } = await import('@civ-clone/core-rule/Priority'),
+      { default: Contact } = await import(
+        '@civ-clone/base-diplomacy-interaction-contact/Contact'
+      ),
+      met = (player: unknown): Set<unknown> =>
+        new Set(
+          defaultGame.players
+            .entries()
+            .filter(
+              (other: unknown) =>
+                other !== player &&
+                defaultGame.interactions
+                  .getByPlayers(player as never, other as never)
+                  .some(
+                    (interaction: unknown) => interaction instanceof Contact
+                  )
+            )
+        ),
+      before = new WeakMap<object, Set<unknown>>();
+
+    defaultGame.rules.register(
+      // Before any rule that makes contact, and after them all.
+      new Moved(
+        'culture-integration:unit/moved/contact-before',
+        new Priority(0),
+        new Effect((unit: any): void => {
+          before.set(unit, met(unit.player()));
+        })
+      ),
+      new Moved(
+        'culture-integration:unit/moved/contact-after',
+        new Priority(100000),
+        new Effect((unit: any): void => {
+          const known = before.get(unit);
+
+          before.delete(unit);
+
+          if (known === undefined || unit.destroyed()) {
+            return;
+          }
+
+          const around = [unit.tile(), ...unit.tile().getNeighbours()];
+
+          met(unit.player()).forEach((other: unknown) => {
+            if (
+              !known.has(other) &&
+              around.some(
+                (tile: unknown) => holderOf(tile as never) === other
+              ) &&
+              !around.some((tile: unknown) =>
+                defaultGame.units
+                  .getByTile(tile as never)
+                  .some((found: any) => found.player() === other)
+              )
+            ) {
+              contacts.territory++;
+            }
+          });
+        })
+      )
+    );
 
     defaultGame.rules.register(
       new Moved(

@@ -39,6 +39,7 @@
     "@civ-clone/core-world-generator": "^0.1.9",
     "@civ-clone/core-yield": "^0.1.6",
     "@civ-clone/culture": "link:./packages/culture",
+    "@civ-clone/library-diplomacy": "^0.1.9",
     "@types/chai": "^4.0.0",
     "@types/mocha": "^10.0.0",
     "@types/node": "^22.0.0",
