@@ -50,7 +50,13 @@ describe('ui-culture: buying a tile from the city screen', (): void => {
   it('should offer a tile the city could buy at its price, and buy it once the player says so', (): void => {
     const action = buyTileAction.action(tile(5, 7), city(120), context())!;
 
-    expect([action.label, action.enabled]).to.eql(['Buy for 50 gold', true]);
+    // Its label for its tooltip and the keyboard, and its price marked on the tile (the gold's icon, which the renderer
+    //  draws, stood in for by nothing here).
+    expect([action.label, action.mark, action.enabled]).to.eql([
+      'Buy for 50 gold',
+      '50',
+      true,
+    ]);
     expect(buyTileAction.action(tile(5, 2), city(120), context())).to.equal(
       null
     );
@@ -77,6 +83,10 @@ describe('ui-culture: buying a tile from the city screen', (): void => {
   it("should say why a tile can't be bought when the player is short of gold", (): void => {
     const action = buyTileAction.action(tile(5, 7), city(30), context())!;
 
-    expect([action.enabled, action.reason]).to.eql([false, 'you have 30 gold']);
+    expect([action.enabled, action.reason, action.mark]).to.eql([
+      false,
+      'you have 30 gold',
+      '50',
+    ]);
   });
 });

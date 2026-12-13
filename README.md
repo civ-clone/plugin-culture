@@ -19,7 +19,8 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   yield, and a rule set can add what else a tile would bring its civilization in the same units, such as a luxury's
   happiness or a strategic resource's units, without changing how the tile is chosen.
 - A tile beside a city's borders, up to three tiles away, can be bought with gold from the city screen: click it on
-  the city's map, which shows every tile the city could come to hold, or in the Culture section's list, and say yes.
+  the city's map, which shows every tile the city could come to hold and marks each it could buy with its price, and
+  say yes.
   The price is Civilization V's (`CvPlayer::GetBuyPlotCost`, `CvCity::GetBuyPlotCost`): 50, 5 more for each tile the
   player has bought, a third more for each tile further than the nearest the city could buy (less for a resource:
   any feature but a river, unless a rule set's `TileResource` rule says otherwise, as one would for Civ1's grassland

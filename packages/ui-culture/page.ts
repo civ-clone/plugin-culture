@@ -34,8 +34,8 @@ import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
  *    drawn in code, as the map's own yields are (`drawCulture.ts`).
  *  - the tooltip over a square another city's borders take in says who holds it (`heldBy.ts`), for squares the player
  *    has seen, as the map asks only of those.
- *  - the city screen's map shows every tile the city could come to hold, and a click on one it could buy with gold
- *    buys it once the player says so, as the Culture section's list does (`buyTiles.ts`).
+ *  - the city screen's map shows every tile the city could come to hold, marks each it could buy with gold with its
+ *    price, and a click on one buys it once the player says so (`buyTiles.ts`); the Culture section says so.
  * The borders themselves are the map's own, drawn from each city's `territory`.
  * Everything is registered through `scope`, so it goes when the game is left.
  */

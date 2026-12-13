@@ -49,8 +49,9 @@ i18next.addResources('en', 'default', {
     'Culture'
   )}culture`,
   'City.culture.noTile': 'No tile left to grow into',
-  // Buying a tile with gold (civ-clone/web-renderer#1976): on the tile, in its tooltip, and as the city's list says.
+  // Buying a tile with gold (civ-clone/web-renderer#1976): in the tile's tooltip and label, and its price marked on it.
   'City.culture.buyTile': `Buy for {{cost, number}} ${yieldMark('Gold')}gold`,
+  'City.culture.buyMark': `${yieldMark('Gold')}{{cost, number}}`,
   'City.culture.shortOfGold': `you have {{gold, number}} ${yieldMark(
     'Gold'
   )}gold`,
@@ -58,13 +59,12 @@ i18next.addResources('en', 'default', {
   'City.culture.buyBody': `Buy the {{- tile}} for {{cost, number}} ${yieldMark(
     'Gold'
   )}gold? You have {{gold, number}}. The city holds it at once.`,
-  // A tile in the list of those to buy, and in the question: told apart from others of its terrain by where it is.
+  // A tile in the question: told apart from others of its terrain by where it is.
   'City.culture.tileName': '{{- terrain}} tile at {{x, number}}, {{y, number}}',
-  'City.culture.toBuy': 'Tiles to buy',
-  'City.culture.toBuyItem': `{{- tile}} for {{cost, number}} ${yieldMark(
+  // In the city's Culture section, where it could buy a tile: how, and the least one costs.
+  'City.culture.buyHint': `Click a tile marked with its price on the map to buy it, from {{cost, number}} ${yieldMark(
     'Gold'
-  )}gold`,
-  'City.culture.toBuyHint': 'Or click one on the map.',
+  )}gold.`,
   'Civilopedia.name.Culture': 'Culture',
   'Civilopedia.text.Culture': `A city holds its own tile and those beside it when it is founded, and its borders grow from there. A hut its borders take in opens for its player. A Monument, a Palace, a Temple, a Cathedral, a Colosseum, a Library, a University or a Courthouse produces ${yieldMark(
     'Culture'
@@ -82,7 +82,7 @@ i18next.addResources('en', 'default', {
 i18next.addResources('en', 'notification', {
   // A tile the player asked to buy that wasn't bought: its price had changed since they were shown it, or their gold.
   'Culture.tile-not-bought.body':
-    "{{- city, cityName}} couldn't buy that tile: its price or your gold has changed since. The city's list has the prices as they are now.",
+    "{{- city, cityName}} couldn't buy that tile: its price or your gold has changed since. The city's map has the prices as they are now.",
   'Culture.tile-not-bought.title': 'Tile not bought',
   // A hut a city's borders took in, by what it gave: as the renderer's own hut notices, said of the city.
   'Culture.hut-claimed.Advance.body':

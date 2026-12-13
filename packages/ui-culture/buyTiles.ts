@@ -131,6 +131,8 @@ export const buyTileAction: CityTileActionEntry = {
     return {
       enabled,
       label: t('City.culture.buyTile', { cost: purchase.cost, ...asText }),
+      // Its price on the tile, so the tiles to buy are seen on the map at a glance.
+      mark: t('City.culture.buyMark', { cost: purchase.cost, ...asText }),
       ...(enabled
         ? {}
         : { reason: t('City.culture.shortOfGold', { gold, ...asText }) }),
