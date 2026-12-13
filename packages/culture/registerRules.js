@@ -83,7 +83,6 @@ const register = (game) => {
         }
         store.spend(cost);
         owners.claim(tile, city);
-        (0, huts_1.openHuts)(game, city, [tile], isBarbarian_1.default);
     }, 
     // A city holds its first tiles, and opens any hut on them.
     foundCity = (city) => {

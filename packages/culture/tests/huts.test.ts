@@ -157,6 +157,25 @@ describe('culture: huts under borders', (): void => {
     expect(game.goodyHuts.getByTile(tile) === null).to.equal(true);
   });
 
+  it("should leave a hut another player's unit stands on until the square is clear", async (): Promise<void> => {
+    const { game, world, first, given, hutOn, addCity } = await setUp(),
+      second = new Player(game.rules),
+      tile = world.get(5, 6),
+      unit = new (class extends Unit {})(null, second, tile, game.rules);
+
+    game.units.register(unit);
+    hutOn(tile);
+    addCity(world.get(5, 5), first);
+
+    expect(given).to.have.length(0);
+    expect(game.goodyHuts.getByTile(tile) !== null).to.equal(true);
+
+    game.units.unregister(unit);
+    game.rules.process(TurnStart, first);
+
+    expect(marks(given, first, tile)).to.deep.equal([true]);
+  });
+
   it("should scatter a hut a barbarian city's borders take in", async (): Promise<void> => {
     const { game, world, given, hutOn, addCity, claimed } = await setUp(),
       barbarians = new Player(game.rules),

@@ -127,7 +127,6 @@ export const register = (game: Game): void => {
 
       store.spend(cost);
       owners.claim(tile, city);
-      openHuts(game, city, [tile], isBarbarian);
     },
     // A city holds its first tiles, and opens any hut on them.
     foundCity = (city: City): void => {

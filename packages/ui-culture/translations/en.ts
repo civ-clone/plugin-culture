@@ -40,6 +40,9 @@ i18next.addResources('en', 'notification', {
   'Culture.hut-claimed.City.body':
     'The borders of {{- city, cityName}} reach a hut: you have discovered an advanced tribe...',
   'Culture.hut-claimed.City.title': 'Exploration',
+  'Culture.hut-claimed.FaithGoodyHut.body':
+    'The borders of {{- city, cityName}} reach an old shrine, its offerings still tended: {{amount, number}} Faith.',
+  'Culture.hut-claimed.FaithGoodyHut.title': 'Exploration',
   'Culture.hut-claimed.Gold.body':
     'The borders of {{- city, cityName}} reach a hut: you have discovered valuable treasure worth {{amount, number}} Gold.',
   'Culture.hut-claimed.Gold.title': 'Exploration',
@@ -49,6 +52,12 @@ i18next.addResources('en', 'notification', {
   'Culture.hut-claimed.Nothing.body':
     'The borders of {{- city, cityName}} reach a hut, but it is empty.',
   'Culture.hut-claimed.Nothing.title': 'Exploration',
+  'Culture.hut-claimed.Other.body':
+    'The borders of {{- city, cityName}} reach a hut, and it opens for you.',
+  'Culture.hut-claimed.Other.title': 'Exploration',
+  'Culture.hut-claimed.ProphetRumoursGoodyHut.body':
+    'The borders of {{- city, cityName}} reach a hut, and rumours of a great prophet stir the faithful: {{amount, number}} Faith.',
+  'Culture.hut-claimed.ProphetRumoursGoodyHut.title': 'Exploration',
   'Culture.hut-claimed.Unit.body':
     'The borders of {{- city, cityName}} reach a hut: you have discovered a friendly tribe of skilled mercenaries...',
   'Culture.hut-claimed.Unit.title': 'Exploration',

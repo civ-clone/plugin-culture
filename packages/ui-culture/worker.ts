@@ -6,6 +6,18 @@ import Monument from '@civ-clone/base-city-improvement-monument/Monument';
 import { contribute } from '@civ-clone/ui-worker-client/contributions';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
+// The hut outcomes there are words for: the sets' own, and Religion's. Any other is told as a hut opened.
+const told = [
+  'Advance',
+  'Barbarians',
+  'City',
+  'FaithGoodyHut',
+  'Gold',
+  'Nomads',
+  'ProphetRumoursGoodyHut',
+  'Unit',
+];
+
 // How much a hut's outcome gave, for one that says (its gold, by `amount()`), as the renderer's own hut notice reads it.
 const amountOf = (action: object | null): { amount?: number } => {
   const { amount } = (action ?? {}) as { amount?: unknown },
@@ -26,7 +38,13 @@ contribute('@civ-clone/ui-culture', {
       (ctx, goodyHut: GoodyHut, city: City, action: object | null) =>
         ctx.view.owns(city.player())
           ? new Notification(
-              `Culture.hut-claimed.${action?.constructor.name ?? 'Nothing'}`,
+              `Culture.hut-claimed.${
+                action === null
+                  ? 'Nothing'
+                  : told.includes(action.constructor.name)
+                  ? action.constructor.name
+                  : 'Other'
+              }`,
               { city, ...amountOf(action) },
               true
             )

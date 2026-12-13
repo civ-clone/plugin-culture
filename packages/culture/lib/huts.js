@@ -16,6 +16,12 @@ exports.borderVisitor = borderVisitor;
 // The huts a city's borders are opening, and the outcome each gave, as the rules performed it (`ActionPerformed`), for
 //  what tells the player: kept only while the hut is being opened.
 exports.opening = new WeakSet(), exports.outcomes = new WeakMap();
+// A hut taken away, and the page told, so its square is drawn without it: the sets' own outcomes tell it as they
+//  are performed.
+const remove = (game, goodyHut) => {
+    game.goodyHuts.unregister(goodyHut);
+    game.engine.emit('goody-hut:removed', goodyHut);
+};
 /**
  * Each hut on `tiles` opens for `city`'s player, with whatever outcome the game's own rules give a unit of theirs that
  *  entered it, and the engine's listeners are told (`culture:hut-claimed`): a city's borders take in a hut as Settlers
@@ -29,7 +35,14 @@ const openHuts = (game, city, tiles, scatters) => tiles.forEach((tile) => {
         return;
     }
     if (scatters(city.player())) {
-        game.goodyHuts.unregister(goodyHut);
+        remove(game, goodyHut);
+        return;
+    }
+    // Not while another player's unit stands on it (a barbarian, or an aircraft that passes over huts): what the hut
+    //  gives would be put beside it. It opens at the start of a later turn, once the square is clear.
+    if (game.units
+        .getByTile(tile)
+        .some((unit) => unit.player() !== city.player())) {
         return;
     }
     exports.opening.add(goodyHut);
@@ -41,7 +54,7 @@ const openHuts = (game, city, tiles, scatters) => tiles.forEach((tile) => {
     }
     // Whatever the rules did, the hut is gone: one whose rules didn't take it away would be opened again each turn.
     if (game.goodyHuts.getByTile(tile) === goodyHut) {
-        game.goodyHuts.unregister(goodyHut);
+        remove(game, goodyHut);
     }
     game.engine.emit('culture:hut-claimed', goodyHut, city, (_a = exports.outcomes.get(goodyHut)) !== null && _a !== void 0 ? _a : null);
     exports.outcomes.delete(goodyHut);
