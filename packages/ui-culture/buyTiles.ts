@@ -112,15 +112,11 @@ export const cultureReach: CityMapExtent = {
 
 /**
  * A click on a tile the city could buy buys it, once the player says so: offered with its price, or said to be short
- *  of gold. Not in a city the screen only shows.
+ *  of gold. The renderer asks only for a city the player can change: a screen that only shows one has no buttons.
  */
 export const buyTileAction: CityTileActionEntry = {
   order: 10,
   action: (tile, city, context): CityTileAction | null => {
-    if (context.readOnly) {
-      return null;
-    }
-
     const purchase = purchasesOf(city).find(
       ({ x, y }) => x === tile.x && y === tile.y
     );

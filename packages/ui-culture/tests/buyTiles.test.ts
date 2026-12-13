@@ -26,8 +26,7 @@ const city = (gold: number) =>
   tile = (x: number, y: number) =>
     ({ x, y, terrain: { _: 'Plains' } } as never),
   sent: unknown[] = [],
-  context = (readOnly = false) => ({
-    readOnly,
+  context = () => ({
     transport: { send: (...args: unknown[]) => sent.push(args) } as never,
   });
 
@@ -75,12 +74,9 @@ describe('ui-culture: buying a tile from the city screen', (): void => {
     ]);
   });
 
-  it("should say why a tile can't be bought when the player is short of gold, and offer nothing in a city only shown", (): void => {
+  it("should say why a tile can't be bought when the player is short of gold", (): void => {
     const action = buyTileAction.action(tile(5, 7), city(30), context())!;
 
     expect([action.enabled, action.reason]).to.eql([false, 'you have 30 gold']);
-    expect(buyTileAction.action(tile(5, 7), city(120), context(true))).to.equal(
-      null
-    );
   });
 });
