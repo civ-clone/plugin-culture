@@ -21,6 +21,8 @@
     "@civ-clone/base-city-improvement-temple": "^0.1.0",
     "@civ-clone/base-city-improvement-university": "^0.1.0",
     "@civ-clone/base-city-yield-gold": "^0.1.1",
+    "@civ-clone/base-terrain-feature-river": "^0.1.0",
+    "@civ-clone/base-terrain-feature-shield": "^0.1.0",
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
     "@civ-clone/base-pantheon-beliefs": "github:civ-clone/plugin-religion#44c7823dd7fdad8a991072b877bf2efe9b63ae87&path:/packages/base-pantheon-beliefs",
     "@civ-clone/base-player": "^0.1.2",

@@ -18,7 +18,7 @@ import { tileValue } from '../lib/borders';
  *  chance (`AI_BUY_TILE_CHANCE` each), the best it could buy (as its borders would take them) that's worth
  *  `AI_BUY_TILE_VALUE` or has a resource, while its gold would cover `AI_BUY_TILE_RESERVE` times the price.
  */
-export class BuyTile extends Strategy {
+export class BuyTileStrategy extends Strategy {
   private _buy: (city: City, tile: Tile, cost: number) => boolean;
   private _game: Game;
 
@@ -65,4 +65,4 @@ export class BuyTile extends Strategy {
   }
 }
 
-export default BuyTile;
+export default BuyTileStrategy;

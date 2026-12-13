@@ -10,7 +10,7 @@ export type CityCulture = {
   cost: number;
   /** Whether it has a tile left to grow into, as of the start of its player's turn. */
   canGrow: boolean;
-  /** The tiles it could buy with gold, the best first, each at its price. */
+  /** The tiles it could buy with gold that its player has seen, the best first, each at its price. */
   purchases: {
     x: number;
     y: number;

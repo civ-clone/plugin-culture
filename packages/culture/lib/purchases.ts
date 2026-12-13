@@ -14,6 +14,8 @@ import Game from '@civ-clone/core-game/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import Player from '@civ-clone/core-player/Player';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import River from '@civ-clone/base-terrain-feature-river/River';
+import Shield from '@civ-clone/base-terrain-feature-shield/Shield';
 import Tile from '@civ-clone/core-world/Tile';
 import { defineExtension } from '@civ-clone/core-game/Extension';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
@@ -104,11 +106,17 @@ export const tilesBought = defineExtension('culture:tiles-bought', {
 export const buyableTiles = (game: Game, city: City): Tile[] =>
   byValue(game, city, frontier(game, city));
 
-/** Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature other than a river. */
+/**
+ * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature, but a river, which
+ *  Civilization V has as a feature of a tile's edge, or Civ1's grassland Shield, which isn't a resource there but a
+ *  shield on every other grassland tile, by a pattern (the engine marks nothing else as a special).
+ */
 export const hasResource = (game: Game, tile: Tile): boolean =>
   game.terrainFeatures
     .getByTerrain(tile.terrain())
-    .some((feature) => feature.constructor.name !== 'River');
+    .some(
+      (feature) => !(feature instanceof River || feature instanceof Shield)
+    );
 
 /**
  * The gold `tile` costs `city`, as `CvCity::GetBuyPlotCost` and `CvPlayer::GetBuyPlotCost` have it: 50, and 5 more for
@@ -164,9 +172,23 @@ export const tilePurchases = (game: Game, city: City): TilePurchase[] => {
 };
 
 /**
+ * What `city`'s player could buy there that they have seen, the best first, each at its price: what the page is told,
+ *  so a tile never seen isn't named, nor its special given away by its price.
+ */
+export const seenPurchases = (game: Game, city: City): TilePurchase[] => {
+  const playerWorld = game.playerWorlds
+    .getBy('player', city.player())
+    .find((candidate) => candidate.player() === city.player());
+
+  return tilePurchases(game, city).filter(
+    ({ tile }) => playerWorld?.includes(tile) === true
+  );
+};
+
+/**
  * `city` buys `tile` with its player's gold, at `cost` if that's given (what the player was shown): if it could buy
- *  it, at that price, and its player has the gold. Returns what it paid, or `null` if it didn't buy it. What the city does with the tile then (its
- *  player sees it, a hut on it opens) is `bought`'s.
+ *  it, at that price, and its player has the gold. Returns what it paid, or `null` if it didn't buy it. What the city
+ *  does with the tile then (its player sees it, a hut on it opens) is `bought`'s.
  */
 export const buyTile = (
   game: Game,

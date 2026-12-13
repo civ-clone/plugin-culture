@@ -33,7 +33,7 @@ const amountOf = (action: object | null): { amount?: number } => {
 //  - Culture is a concept in the Civilopedia, linked to the Monument;
 //  - a hut a city's borders take in is told to its player, with what it gave;
 //  - a player who buys a tile with gold from the city screen does, at the price they were shown, and the page is sent
-//    what changed.
+//    what changed; one that can't be bought is told, and the city's list sent again.
 contribute('@civ-clone/ui-culture', {
   actionHandlers: [
     [
@@ -80,6 +80,14 @@ contribute('@civ-clone/ui-culture', {
     ],
   ],
   notifications: [
+    // A purchase the player asked for that was refused: told, as the page's list is sent again.
+    [
+      'culture:tile-not-bought',
+      (ctx, city: City) =>
+        ctx.view.owns(city.player())
+          ? new Notification('Culture.tile-not-bought', { city }, true)
+          : null,
+    ],
     [
       'culture:hut-claimed',
       (ctx, goodyHut: GoodyHut, city: City, action: object | null) =>

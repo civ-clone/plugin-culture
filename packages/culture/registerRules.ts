@@ -87,15 +87,10 @@ import { buildCost } from '@civ-clone/core-city-build/Rules/BuildCost';
 import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
-import {
-  TilesBought,
-  buyTile,
-  goldTreasury,
-  tilePurchases,
-} from './lib/purchases';
+import { TilesBought, buyTile, goldTreasury } from './lib/purchases';
 import BuyTile from './PlayerActions/BuyTile';
 import purchaseLog from './lib/purchaseLog';
-import BuyTileStrategy from './Strategies/BuyTile';
+import BuyTileStrategy from './Strategies/BuyTileStrategy';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import PlayerActionRule from '@civ-clone/core-player/Rules/Action';
 
@@ -215,24 +210,26 @@ export const register = (game: Game): void => {
     },
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
     canGrow = new Map<City, boolean>(),
-    // A city buys a tile with gold: its player sees it, and a hut on it opens for them.
+    // A city buys a tile with gold: its player sees it, and a hut on it opens for them. One it can't buy (its price
+    //  has changed since the player was shown it, or their gold has gone) is told (`culture:tile-not-bought`).
     buy = (city: City, tile: Tile, cost: number | null): boolean => {
-      const before = goldTreasury(game, city.player())?.value() ?? 0,
-        paid = buyTile(game, city, tile, cost, (city, tile) => {
-          reveal(game, city.player(), [tile]);
-          openHuts(game, city, [tile], isBarbarian);
-        });
+      const before = goldTreasury(game, city.player())?.value() ?? 0;
+      // What the purchase took, before a hut on the tile gives any gold back.
+      let spent = 0;
+
+      const paid = buyTile(game, city, tile, cost, (city, tile) => {
+        spent = before - (goldTreasury(game, city.player())?.value() ?? 0);
+        reveal(game, city.player(), [tile]);
+        openHuts(game, city, [tile], isBarbarian);
+      });
 
       if (paid === null) {
+        game.engine.emit('culture:tile-not-bought', city, tile);
+
         return false;
       }
 
-      purchaseLog(game).push({
-        city,
-        tile,
-        cost: paid,
-        spent: before - (goldTreasury(game, city.player())?.value() ?? 0),
-      });
+      purchaseLog(game).push({ city, tile, cost: paid, spent });
 
       return true;
     };
@@ -275,20 +272,15 @@ export const register = (game: Game): void => {
       'culture:border/value/yield',
       new Effect((city: City, tile: Tile): number => yieldValue(city, tile))
     ),
-    // Buying a tile with gold (as in Civilization V): offered in each of a player's cities that has a tile it could buy
-    //  and the gold for the cheapest.
+    // Buying a tile with gold (as in Civilization V): offered in each of a player's cities, whatever it could buy, so a
+    //  purchase the page asks for always reaches `buy`, which says why one it refuses wasn't made.
     new PlayerActionRule(
       'culture:player/action/buy-tile',
-      new Effect((player: Player): PlayerAction[] => {
-        const gold = goldTreasury(game, player)?.value() ?? 0;
-
-        return game.cities
+      new Effect((player: Player): PlayerAction[] =>
+        game.cities
           .getByPlayer(player)
-          .filter((city): boolean =>
-            tilePurchases(game, city).some(({ cost }) => cost <= gold)
-          )
-          .map((city) => new BuyTile(player, city, buy));
-      })
+          .map((city) => new BuyTile(player, city, buy))
+      )
     ),
     // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
     //  tile to work, which it may only take from the city's territory.

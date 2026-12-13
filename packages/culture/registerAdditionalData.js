@@ -22,7 +22,7 @@ const cityCulture = (city, game = defaultGame_1.defaultGame) => {
         cost: (0, cost_1.nextTileCost)(game, city),
         // Before its first turn, a city has room: it has just been founded.
         canGrow: (_b = (0, registerRules_1.canGrow)(city, game)) !== null && _b !== void 0 ? _b : true,
-        purchases: (0, purchases_1.tilePurchases)(game, city).map(({ tile, cost }) => ({
+        purchases: (0, purchases_1.seenPurchases)(game, city).map(({ tile, cost }) => ({
             x: tile.x(),
             y: tile.y(),
             cost,

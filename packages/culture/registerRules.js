@@ -84,7 +84,7 @@ const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 const purchases_1 = require("./lib/purchases");
 const BuyTile_1 = __importDefault(require("./PlayerActions/BuyTile"));
 const purchaseLog_1 = __importDefault(require("./lib/purchaseLog"));
-const BuyTile_2 = __importDefault(require("./Strategies/BuyTile"));
+const BuyTileStrategy_1 = __importDefault(require("./Strategies/BuyTileStrategy"));
 const Action_1 = __importDefault(require("@civ-clone/core-player/Rules/Action"));
 /** The Wonders of culture (plugin-culture#11): each with its cost, its culture, and the advance it needs. */
 const wonders = [
@@ -160,22 +160,24 @@ const register = (game) => {
     }, 
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
     canGrow = new Map(), 
-    // A city buys a tile with gold: its player sees it, and a hut on it opens for them.
+    // A city buys a tile with gold: its player sees it, and a hut on it opens for them. One it can't buy (its price
+    //  has changed since the player was shown it, or their gold has gone) is told (`culture:tile-not-bought`).
     buy = (city, tile, cost) => {
-        var _a, _b, _c, _d;
-        const before = (_b = (_a = (0, purchases_1.goldTreasury)(game, city.player())) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0, paid = (0, purchases_1.buyTile)(game, city, tile, cost, (city, tile) => {
+        var _a, _b;
+        const before = (_b = (_a = (0, purchases_1.goldTreasury)(game, city.player())) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0;
+        // What the purchase took, before a hut on the tile gives any gold back.
+        let spent = 0;
+        const paid = (0, purchases_1.buyTile)(game, city, tile, cost, (city, tile) => {
+            var _a, _b;
+            spent = before - ((_b = (_a = (0, purchases_1.goldTreasury)(game, city.player())) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0);
             (0, borders_1.reveal)(game, city.player(), [tile]);
             (0, huts_1.openHuts)(game, city, [tile], isBarbarian_1.default);
         });
         if (paid === null) {
+            game.engine.emit('culture:tile-not-bought', city, tile);
             return false;
         }
-        (0, purchaseLog_1.default)(game).push({
-            city,
-            tile,
-            cost: paid,
-            spent: before - ((_d = (_c = (0, purchases_1.goldTreasury)(game, city.player())) === null || _c === void 0 ? void 0 : _c.value()) !== null && _d !== void 0 ? _d : 0),
-        });
+        (0, purchaseLog_1.default)(game).push({ city, tile, cost: paid, spent });
         return true;
     };
     game.availableCityBuildItems.register(Monument_1.default, ...exports.cultureWonders);
@@ -191,16 +193,11 @@ const register = (game) => {
     game.rules.register(
     // What a tile is worth to a city, as it chooses which to hold or buy: the yield it would get from working it.
     new BorderTileValue_1.default('culture:border/value/yield', new Effect_1.default((city, tile) => (0, borders_1.yieldValue)(city, tile))), 
-    // Buying a tile with gold (as in Civilization V): offered in each of a player's cities that has a tile it could buy
-    //  and the gold for the cheapest.
-    new Action_1.default('culture:player/action/buy-tile', new Effect_1.default((player) => {
-        var _a, _b;
-        const gold = (_b = (_a = (0, purchases_1.goldTreasury)(game, player)) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0;
-        return game.cities
-            .getByPlayer(player)
-            .filter((city) => (0, purchases_1.tilePurchases)(game, city).some(({ cost }) => cost <= gold))
-            .map((city) => new BuyTile_1.default(player, city, buy));
-    })), 
+    // Buying a tile with gold (as in Civilization V): offered in each of a player's cities, whatever it could buy, so a
+    //  purchase the page asks for always reaches `buy`, which says why one it refuses wasn't made.
+    new Action_1.default('culture:player/action/buy-tile', new Effect_1.default((player) => game.cities
+        .getByPlayer(player)
+        .map((city) => new BuyTile_1.default(player, city, buy)))), 
     // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
     //  tile to work, which it may only take from the city's territory.
     new Created_1.default('culture:city/created/territory', new Priorities_1.High(), new Effect_1.default((city) => {
@@ -303,7 +300,7 @@ const register = (game) => {
     // And each other Wonder in the city.
     new Yield_1.default('culture:city/yield/wonders', new Criterion_1.default((city) => otherWonders(city) > 0), new Effect_1.default((city) => new Culture_1.default(otherWonders(city) * numbers_1.WONDER_CULTURE, 'culture:wonders'))));
     growthOf.set(game, canGrow);
-    game.strategies.register(new BuyTile_2.default(game, buy), new BuildMonument_1.default(game.rules, game.cityGrowth, game.cityImprovements, game.units));
+    game.strategies.register(new BuyTileStrategy_1.default(game, buy), new BuildMonument_1.default(game.rules, game.cityGrowth, game.cityImprovements, game.units));
 };
 exports.register = register;
 // The plugin loader imports each package for this side effect.

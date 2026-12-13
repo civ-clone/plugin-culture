@@ -80,6 +80,10 @@ i18next.addResources('en', 'default', {
 });
 
 i18next.addResources('en', 'notification', {
+  // A tile the player asked to buy that wasn't bought: its price had changed since they were shown it, or their gold.
+  'Culture.tile-not-bought.body':
+    "{{- city, cityName}} couldn't buy that tile: its price or your gold has changed since. The city's list has the prices as they are now.",
+  'Culture.tile-not-bought.title': 'Tile not bought',
   // A hut a city's borders took in, by what it gave: as the renderer's own hut notices, said of the city.
   'Culture.hut-claimed.Advance.body':
     'The borders of {{- city, cityName}} reach a hut: you have discovered scrolls of ancient wisdom...',

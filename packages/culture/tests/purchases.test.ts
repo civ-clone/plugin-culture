@@ -1,6 +1,6 @@
 import BeforeTurn from '@civ-clone/core-strategy-ai-client/PlayerActions/BeforeTurn';
 import BuyTile from '../PlayerActions/BuyTile';
-import BuyTileStrategy from '../Strategies/BuyTile';
+import BuyTileStrategy from '../Strategies/BuyTileStrategy';
 import City from '@civ-clone/core-city/City';
 import Effect from '@civ-clone/core-rule/Effect';
 import Food from '@civ-clone/base-terrain-yield-food/Food';
@@ -18,12 +18,29 @@ import TileYield from '@civ-clone/core-world/Rules/Yield';
 import World from '@civ-clone/core-world/World';
 import YieldValue from '@civ-clone/core-yield/Yield';
 import { expect } from 'chai';
-import { goldPrice, tilePurchases, tilesBought } from '../lib/purchases';
+import {
+  goldPrice,
+  hasResource,
+  seenPurchases,
+  tilePurchases,
+  tilesBought,
+} from '../lib/purchases';
+import { hydrate, registerClasses, save } from '@civ-clone/core-save-game';
+import Civilization from '@civ-clone/core-civilization/Civilization';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import River from '@civ-clone/base-terrain-feature-river/River';
+import Shield from '@civ-clone/base-terrain-feature-shield/Shield';
+import TerrainFeature from '@civ-clone/core-terrain-feature/TerrainFeature';
+import TileOwner from '@civ-clone/core-territory/TileOwner';
+import Tiles from '@civ-clone/core-city/Rules/Tiles';
+import Tileset from '@civ-clone/core-world/Tileset';
 import purchaseLog from '../lib/purchaseLog';
 import register from '../registerRules';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 
 class Plains extends Land {}
+class Gems extends TerrainFeature {}
+class Testers extends Civilization {}
 
 class PlainsGenerator extends Generator {
   async generate(): Promise<Terrain[]> {
@@ -33,14 +50,45 @@ class PlainsGenerator extends Generator {
   }
 }
 
-// A world of plains, each 1 food and 1 shield, and `rich` 3 food more; a city at (5, 5) with `gold`.
+// What a game needs to be saved and loaded, as a host gives it: the classes, and what it was played with.
+const saveable = (game: Game): void => {
+  registerClasses(game);
+  game.classes.register(
+    Plains as never,
+    TileOwner as never,
+    Testers as never,
+    Gold as never
+  );
+  game.engine.registerPlugins({ '@civ-clone/culture': '0.0.0' });
+};
+
+// The tiles a city can work: Civ1's fat cross, the tiles within two, but its corners.
+const fatCross = (game: Game): void =>
+  game.rules.register(
+    new Tiles(
+      new Effect(
+        (city: City): Tileset =>
+          Tileset.from(
+            ...Tileset.fromSurrounding(city.tile(), 2).filter(
+              (tile: Tile) => city.tile().distanceFrom(tile) < 2.5
+            )
+          )
+      )
+    )
+  );
+
+// A world of plains, each 1 food and 1 shield, and `rich` 3 food more; a city at (5, 5) with `gold`, whose player
+//  has seen the whole world.
 const setUp = async (
   gold: number,
-  rich: (tile: Tile) => boolean = () => false
+  rich: (tile: Tile) => boolean = () => false,
+  seen: (tile: Tile) => boolean = () => true
 ) => {
   const game = new Game();
 
   register(game);
+  saveable(game);
+  fatCross(game);
   game.rules.register(
     new TileYield(
       'culture-test:tile/yield',
@@ -57,6 +105,7 @@ const setUp = async (
       game.landMasses
     ).build(),
     player = new Player(game.rules),
+    playerWorld = new PlayerWorld(player, world, game.rules),
     treasury = new PlayerTreasury(player, Gold, game.cityBuilds, game.rules),
     city = new City(
       player,
@@ -66,6 +115,10 @@ const setUp = async (
       game.workedTiles
     );
 
+  player.setCivilization(new Testers());
+  playerWorld.register(...world.entries().filter(seen));
+  game.playerWorlds.register(playerWorld);
+  game.players.register(player);
   treasury.add(gold);
   game.playerTreasuries.register(treasury);
   game.cities.register(city);
@@ -75,7 +128,7 @@ const setUp = async (
       .actions()
       .find((action): action is BuyTile => action instanceof BuyTile);
 
-  return { game, world, player, treasury, city, offer };
+  return { game, world, player, playerWorld, treasury, city, offer };
 };
 
 describe('culture: buying tiles with gold', (): void => {
@@ -113,9 +166,84 @@ describe('culture: buying tiles with gold', (): void => {
       purchaseLog(game).map(({ cost, spent }) => [cost, spent])
     ).to.deep.equal([[50, 50]]);
 
-    // Held already, and none it can afford now: no offer.
+    // Held already.
     expect(action.buy(world.get(5, 7))).to.equal(false);
-    expect(offer()).to.equal(undefined);
+    // Offered still, whatever it could buy, so a purchase asked for is refused by the rules, which say so.
+    expect(offer()).to.be.instanceOf(BuyTile);
+  });
+
+  it("should refuse a tile its player hasn't the gold for, at the price it was offered, and say so", async (): Promise<void> => {
+    const { game, world, city, treasury, offer } = await setUp(40),
+      told: unknown[][] = [];
+
+    game.engine.on('culture:tile-not-bought', (...args: unknown[]) =>
+      told.push(args)
+    );
+
+    expect(offer()!.buy(world.get(5, 7), 50)).to.equal(false);
+    expect(treasury.value()).to.equal(40);
+    expect(game.extension(tileOwners).cityOf(world.get(5, 7))).to.equal(null);
+    expect(told.length).to.equal(1);
+    expect(told[0]![0] === city && told[0]![1] === world.get(5, 7)).to.equal(
+      true
+    );
+  });
+
+  it('should take a resource off the price of a tile further away, as Civilization V does', async (): Promise<void> => {
+    const { game, world, city } = await setUp(1000);
+
+    game.extension(tileOwners).claim(world.get(5, 3), city);
+    expect(goldPrice(game, city, world.get(5, 2))).to.equal(65);
+
+    game.terrainFeatures.register(new Gems(world.get(5, 2).terrain()));
+
+    // 100 + 33 - 100: below the base, so the base.
+    expect(hasResource(game, world.get(5, 2))).to.equal(true);
+    expect(goldPrice(game, city, world.get(5, 2))).to.equal(50);
+  });
+
+  it("should count neither a river nor Civ1's grassland Shield as a resource", async (): Promise<void> => {
+    const { game, world } = await setUp(1000),
+      tile = world.get(5, 2);
+
+    game.terrainFeatures.register(
+      new River(tile.terrain()),
+      new Shield(tile.terrain())
+    );
+
+    expect(hasResource(game, tile)).to.equal(false);
+  });
+
+  it('should tell the page only the tiles its player has seen', async (): Promise<void> => {
+    const { game, world, city } = await setUp(
+      1000,
+      () => false,
+      (tile) => tile.x() !== 5 || tile.y() !== 7
+    );
+
+    const listed = (purchases: { tile: Tile }[]) =>
+      purchases.some(({ tile }) => tile === world.get(5, 7));
+
+    expect(listed(tilePurchases(game, city))).to.equal(true);
+    expect(listed(seenPurchases(game, city))).to.equal(false);
+  });
+
+  it('should keep the tiles a player has bought through a save, so the next costs 55', async (): Promise<void> => {
+    const { game, world, offer } = await setUp(1000);
+
+    expect(offer()!.buy(world.get(5, 7), 50)).to.equal(true);
+
+    const loaded = new Game();
+
+    register(loaded);
+    saveable(loaded);
+    fatCross(loaded);
+    hydrate(JSON.parse(JSON.stringify(save(game))), loaded);
+
+    const [city] = loaded.cities.entries();
+
+    expect(loaded.extension(tilesBought).countFor(city!.player())).to.equal(1);
+    expect(goldPrice(loaded, city!, city!.tile().map().get(5, 3))).to.equal(55);
   });
 
   it("should not be cheaper for a Hilltop Statue, whose third off is culture's alone", async (): Promise<void> => {
@@ -158,5 +286,35 @@ describe('culture: buying tiles with gold', (): void => {
     strategy.attempt(new BeforeTurn(player, player));
     expect(game.extension(tileOwners).cityOf(world.get(5, 7))).to.equal(city);
     expect(treasury.value()).to.equal(950);
+  });
+
+  it('should have a computer player buy no tile worth less than AI_BUY_TILE_VALUE, however much gold it has', async (): Promise<void> => {
+    const { game, player, treasury } = await setUp(1000),
+      strategy = game.strategies
+        .entries()
+        .find((candidate) => candidate instanceof BuyTileStrategy)!;
+
+    (game as { rng: () => number }).rng = Object.assign(() => 0, game.rng);
+
+    // Plains, 2 a tile: none worth buying.
+    strategy.attempt(new BeforeTurn(player, player));
+    expect(treasury.value()).to.equal(1000);
+  });
+
+  it('should have a computer player buy a tile with a resource, even one its borders would take after others', async (): Promise<void> => {
+    const { game, world, city, player } = await setUp(1000),
+      strategy = game.strategies
+        .entries()
+        .find((candidate) => candidate instanceof BuyTileStrategy)!,
+      gems = world.get(6, 7);
+
+    (game as { rng: () => number }).rng = Object.assign(() => 0, game.rng);
+    game.terrainFeatures.register(new Gems(gems.terrain()));
+
+    // Worth no more than plains: not the first its borders would take.
+    expect(tilePurchases(game, city)[0]!.tile === gems).to.equal(false);
+
+    strategy.attempt(new BeforeTurn(player, player));
+    expect(game.extension(tileOwners).cityOf(gems)).to.equal(city);
   });
 });

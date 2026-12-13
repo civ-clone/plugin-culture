@@ -12,6 +12,11 @@ const stood = new Map<string, string>([
       '@civ-clone/ui-city/components/lib/cityMapTiles',
       require.resolve('./cityMapTiles'),
     ],
+    [
+      '@civ-clone/ui-worker-client/contributions',
+      require.resolve('./contributions'),
+    ],
+    ['@civ-clone/ui-protocol/Notification', require.resolve('./Notification')],
   ]),
   resolve = (Module as any)._resolveFilename;
 

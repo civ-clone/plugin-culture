@@ -23,7 +23,7 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   The price is Civilization V's (`CvPlayer::GetBuyPlotCost`, `CvCity::GetBuyPlotCost`): 50, 5 more for each tile the
   player has bought, a third more for each tile further than the nearest the city could buy (less for a resource),
   rounded down to 5. The Hilltop Statue's third off is culture's alone, as Cristo Redentor's is. Computer players buy
-  one now and then: a tile worth 3 or more to the city, or with a resource, while they'd keep twice its price.
+  one now and then: a tile worth 3 or more to the city, or with a resource, while their gold is at least twice its price, so they keep at least as much again.
 - A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
 - Workers working of their own accord, the computer players' and a player's own on Automate, only irrigate, mine,
   clear, plant or clean up pollution on tiles their player holds. Roads and railroads they build wherever connections

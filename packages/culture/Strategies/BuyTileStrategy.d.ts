@@ -8,7 +8,7 @@ import Tile from '@civ-clone/core-world/Tile';
  *  chance (`AI_BUY_TILE_CHANCE` each), the best it could buy (as its borders would take them) that's worth
  *  `AI_BUY_TILE_VALUE` or has a resource, while its gold would cover `AI_BUY_TILE_RESERVE` times the price.
  */
-export declare class BuyTile extends Strategy {
+export declare class BuyTileStrategy extends Strategy {
   private _buy;
   private _game;
   constructor(
@@ -17,4 +17,4 @@ export declare class BuyTile extends Strategy {
   );
   attempt(action: PlayerAction): boolean;
 }
-export default BuyTile;
+export default BuyTileStrategy;

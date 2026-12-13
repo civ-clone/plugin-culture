@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.BuyTile = void 0;
+exports.BuyTileStrategy = void 0;
 const numbers_1 = require("../numbers");
 const purchases_1 = require("../lib/purchases");
 const BeforeTurn_1 = __importDefault(require("@civ-clone/core-strategy-ai-client/PlayerActions/BeforeTurn"));
@@ -14,7 +14,7 @@ const borders_1 = require("../lib/borders");
  *  chance (`AI_BUY_TILE_CHANCE` each), the best it could buy (as its borders would take them) that's worth
  *  `AI_BUY_TILE_VALUE` or has a resource, while its gold would cover `AI_BUY_TILE_RESERVE` times the price.
  */
-class BuyTile extends Strategy_1.default {
+class BuyTileStrategy extends Strategy_1.default {
     constructor(game, buy) {
         super(game.rules);
         this._buy = buy;
@@ -40,6 +40,6 @@ class BuyTile extends Strategy_1.default {
         });
     }
 }
-exports.BuyTile = BuyTile;
-exports.default = BuyTile;
-//# sourceMappingURL=BuyTile.js.map
+exports.BuyTileStrategy = BuyTileStrategy;
+exports.default = BuyTileStrategy;
+//# sourceMappingURL=BuyTileStrategy.js.map

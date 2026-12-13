@@ -3,12 +3,14 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buyTile = exports.tilePurchases = exports.goldTreasury = exports.goldPrice = exports.hasResource = exports.buyableTiles = exports.tilesBought = exports.TilesBoughtRegistry = exports.TilesBought = void 0;
+exports.buyTile = exports.seenPurchases = exports.tilePurchases = exports.goldTreasury = exports.goldPrice = exports.hasResource = exports.buyableTiles = exports.tilesBought = exports.TilesBoughtRegistry = exports.TilesBought = void 0;
 const numbers_1 = require("../numbers");
 const borders_1 = require("./borders");
 const DataObject_1 = require("@civ-clone/core-data-object/DataObject");
 const EntityRegistry_1 = require("@civ-clone/core-registry/EntityRegistry");
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
+const River_1 = __importDefault(require("@civ-clone/base-terrain-feature-river/River"));
+const Shield_1 = __importDefault(require("@civ-clone/base-terrain-feature-shield/Shield"));
 const Extension_1 = require("@civ-clone/core-game/Extension");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 /** How many tiles a player has bought with gold, as Civilization V's `GetNumPlotsBought` counts them. */
@@ -77,10 +79,14 @@ exports.tilesBought = (0, Extension_1.defineExtension)('culture:tiles-bought', {
  */
 const buyableTiles = (game, city) => (0, borders_1.byValue)(game, city, (0, borders_1.frontier)(game, city));
 exports.buyableTiles = buyableTiles;
-/** Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature other than a river. */
+/**
+ * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature, but a river, which
+ *  Civilization V has as a feature of a tile's edge, or Civ1's grassland Shield, which isn't a resource there but a
+ *  shield on every other grassland tile, by a pattern (the engine marks nothing else as a special).
+ */
 const hasResource = (game, tile) => game.terrainFeatures
     .getByTerrain(tile.terrain())
-    .some((feature) => feature.constructor.name !== 'River');
+    .some((feature) => !(feature instanceof River_1.default || feature instanceof Shield_1.default));
 exports.hasResource = hasResource;
 /**
  * The gold `tile` costs `city`, as `CvCity::GetBuyPlotCost` and `CvPlayer::GetBuyPlotCost` have it: 50, and 5 more for
@@ -115,9 +121,20 @@ const tilePurchases = (game, city) => {
 };
 exports.tilePurchases = tilePurchases;
 /**
+ * What `city`'s player could buy there that they have seen, the best first, each at its price: what the page is told,
+ *  so a tile never seen isn't named, nor its special given away by its price.
+ */
+const seenPurchases = (game, city) => {
+    const playerWorld = game.playerWorlds
+        .getBy('player', city.player())
+        .find((candidate) => candidate.player() === city.player());
+    return (0, exports.tilePurchases)(game, city).filter(({ tile }) => (playerWorld === null || playerWorld === void 0 ? void 0 : playerWorld.includes(tile)) === true);
+};
+exports.seenPurchases = seenPurchases;
+/**
  * `city` buys `tile` with its player's gold, at `cost` if that's given (what the player was shown): if it could buy
- *  it, at that price, and its player has the gold. Returns what it paid, or `null` if it didn't buy it. What the city does with the tile then (its
- *  player sees it, a hut on it opens) is `bought`'s.
+ *  it, at that price, and its player has the gold. Returns what it paid, or `null` if it didn't buy it. What the city
+ *  does with the tile then (its player sees it, a hut on it opens) is `bought`'s.
  */
 const buyTile = (game, city, tile, cost = null, bought = () => { }) => {
     const purchase = (0, exports.tilePurchases)(game, city).find((candidate) => candidate.tile === tile), treasury = (0, exports.goldTreasury)(game, city.player());

@@ -33,7 +33,11 @@ export declare const tilesBought: import('@civ-clone/core-game/Extension').Exten
  *  with culture, the best first (`byValue`).
  */
 export declare const buyableTiles: (game: Game, city: City) => Tile[];
-/** Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature other than a river. */
+/**
+ * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature, but a river, which
+ *  Civilization V has as a feature of a tile's edge, or Civ1's grassland Shield, which isn't a resource there but a
+ *  shield on every other grassland tile, by a pattern (the engine marks nothing else as a special).
+ */
 export declare const hasResource: (game: Game, tile: Tile) => boolean;
 /**
  * The gold `tile` costs `city`, as `CvCity::GetBuyPlotCost` and `CvPlayer::GetBuyPlotCost` have it: 50, and 5 more for
@@ -61,9 +65,14 @@ export type TilePurchase = {
 /** What `city` could buy with gold, the best first, each at its price. */
 export declare const tilePurchases: (game: Game, city: City) => TilePurchase[];
 /**
+ * What `city`'s player could buy there that they have seen, the best first, each at its price: what the page is told,
+ *  so a tile never seen isn't named, nor its special given away by its price.
+ */
+export declare const seenPurchases: (game: Game, city: City) => TilePurchase[];
+/**
  * `city` buys `tile` with its player's gold, at `cost` if that's given (what the player was shown): if it could buy
- *  it, at that price, and its player has the gold. Returns what it paid, or `null` if it didn't buy it. What the city does with the tile then (its
- *  player sees it, a hut on it opens) is `bought`'s.
+ *  it, at that price, and its player has the gold. Returns what it paid, or `null` if it didn't buy it. What the city
+ *  does with the tile then (its player sees it, a hut on it opens) is `bought`'s.
  */
 export declare const buyTile: (
   game: Game,
