@@ -47,6 +47,65 @@ describe('ui-culture: buying a tile from the city screen', (): void => {
     expect(cultureReach.tiles({ id: 'City-2' } as never)).to.eql([]);
   });
 
+  it("should say which of the city's own tiles it can't work, and why: held by a rival's city, or outside its borders", (): void => {
+    // The city at 5,5, holding 5,6; 5,7 for sale; 6,5 held by Kish, a rival's; 5,4 held by Lagash, another of the
+    //  player's cities, which it can work; 4,5 held by no one and not for sale.
+    const ownTiles = [
+        { id: 'Tile-55', x: 5, y: 5 },
+        { id: 'Tile-56', x: 5, y: 6 },
+        { id: 'Tile-57', x: 5, y: 7 },
+        { id: 'Tile-65', x: 6, y: 5 },
+        { id: 'Tile-54', x: 5, y: 4 },
+        { id: 'Tile-45', x: 4, y: 5 },
+      ],
+      lagash = {
+        id: 'City-3',
+        name: 'Lagash',
+        player: { id: 'Player-1' },
+        territory: [{ x: 5, y: 4 }],
+      },
+      kish = {
+        id: 'City-2',
+        name: 'Kish',
+        player: { id: 'Player-2' },
+        territory: [
+          { x: 7, y: 5 },
+          { x: 6, y: 5 },
+        ],
+      },
+      held = {
+        ...(city(0) as object),
+        tile: ownTiles[0],
+        tiles: ownTiles,
+        territory: [
+          { x: 5, y: 5 },
+          { x: 5, y: 6 },
+        ],
+        player: {
+          ...(city(0) as any).player,
+          id: 'Player-1',
+          world: {
+            tiles: [
+              { x: 5, y: 5, city: { id: 'City-1', name: 'Ur', territory: [] } },
+              { x: 5, y: 3, city: lagash },
+              { x: 7, y: 5, city: kish },
+              { x: 6, y: 5, city: null },
+            ],
+          },
+        },
+      };
+
+    expect(cultureReach.unusable!(held as never)).to.eql([
+      { x: 6, y: 5, reason: 'held by Kish' },
+      { x: 4, y: 5, reason: 'outside its borders' },
+    ]);
+    // A city whose borders aren't sent: none said.
+    expect(
+      cultureReach.unusable!({ ...held, territory: undefined } as never)
+    ).to.eql([]);
+    expect(cultureReach.unusable!({ id: 'City-2' } as never)).to.eql([]);
+  });
+
   it('should offer a tile the city could buy at its price, and buy it once the player says so', (): void => {
     const action = buyTileAction.action(tile(5, 7), city(120), context())!;
 

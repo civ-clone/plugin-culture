@@ -436,6 +436,103 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
           spent: log.reduce((sum, { spent }) => sum + spent, 0),
         };
       })(),
+      // The tiles round each city the page says it can't work (civ-clone/web-renderer#1976), its data as the worker
+      //  sends it, against Culture's own rule for which tiles a city works: how many it says, how many of those a
+      //  rival's city holds, and each it gets wrong either way. A tile for sale isn't one: it's marked with its price.
+      unworkable: (() => {
+        if (stores.length === 0) {
+          return { listed: 0, rivals: 0, wrong: [] as string[] };
+        }
+
+        const { cityCulture } =
+            require('@civ-clone/culture/registerAdditionalData') as typeof import('@civ-clone/culture/registerAdditionalData'),
+          { unusableTiles } =
+            require('@civ-clone/ui-culture/unusable') as typeof import('@civ-clone/ui-culture/unusable'),
+          territoryRule = defaultGame.rules
+            .entries()
+            .find(
+              (rule: any) =>
+                rule.id() === 'culture:city/can-be-worked/territory'
+            ) as any,
+          living = defaultGame.cities
+            .entries()
+            .filter((city: any) => !city.destroyed()),
+          heldBy = (city: any) =>
+            owners
+              .filter((owner) => owner.city() === city)
+              .map((owner) => ({ x: owner.tile().x(), y: owner.tile().y() })),
+          wrong: string[] = [];
+        let listed = 0,
+          rivals = 0;
+
+        living.forEach((city: any) => {
+          const culture = cityCulture(city, defaultGame),
+            page = {
+              id: String(city.id()),
+              name: city.name(),
+              tile: { id: String(city.tile().id()) },
+              tiles: city
+                .tiles()
+                .entries()
+                .map((tile: any) => ({
+                  id: String(tile.id()),
+                  x: tile.x(),
+                  y: tile.y(),
+                })),
+              territory: heldBy(city),
+              culture,
+              player: {
+                id: String(city.player().id()),
+                world: {
+                  tiles: living
+                    .filter((other: any) => other !== city)
+                    .map((other: any) => ({
+                      x: other.tile().x(),
+                      y: other.tile().y(),
+                      city: {
+                        id: String(other.id()),
+                        name: other.name(),
+                        player: { id: String(other.player().id()) },
+                        territory: heldBy(other),
+                      },
+                    })),
+                },
+              },
+            },
+            said = unusableTiles(page as never),
+            saidKeys = new Set(said.map(({ x, y }) => `${x},${y}`)),
+            forSale = new Set(culture.purchases.map(({ x, y }) => `${x},${y}`));
+
+          listed += said.length;
+          // Those a rival's city holds, from the game's own record rather than the words (the translations aren't
+          //  loaded here).
+          rivals += said.filter(({ x, y }) =>
+            owners.some(
+              (owner) =>
+                where(owner.tile()) === `${x},${y}` &&
+                owner.city().player() !== city.player()
+            )
+          ).length;
+
+          city
+            .tiles()
+            .entries()
+            .forEach((tile: any) => {
+              const key = where(tile),
+                cannot =
+                  territoryRule.process(tile, city) === false &&
+                  !forSale.has(key);
+
+              if (cannot !== saidKeys.has(key)) {
+                wrong.push(
+                  `${cityName(city)} ${key} ${cannot ? 'not said' : 'said'}`
+                );
+              }
+            });
+        });
+
+        return { listed, rivals, wrong };
+      })(),
       // Whether each registry's lookups agree with its entries: after a load, the lookups are rebuilt as each is
       //  registered again.
       lookupsAgree: (() => {

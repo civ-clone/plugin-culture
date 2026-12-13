@@ -413,6 +413,21 @@ if (together !== null && withOthers.includes('religion')) {
   ]);
 }
 
+// The tiles round each city the page says it can't work (civ-clone/web-renderer#1976), against Culture's rule, in
+//  every game with Culture.
+const unworkable = games.map(
+  (result) => result.unworkable ?? { listed: 0, rivals: 0, wrong: [] }
+);
+
+checks.push([
+  "the city screen says a tile round a city can't be worked exactly where Culture's rule says so and it isn't for sale, in every game",
+  [
+    unworkable.flatMap(({ wrong }) => wrong),
+    unworkable.some(({ listed }) => listed > 0),
+  ],
+  [[], true],
+]);
+
 checks.push([
   "no unit that fights walks into a treaty partner's borders and keeps the treaty",
   ticked.borders.trespasses,
@@ -496,6 +511,11 @@ process.stdout.write(
     .join(', ')}; computer players' failures: ${
     ticked.aiFailures.length + loaded.aiFailures.length
   }\n`
+);
+process.stdout.write(
+  `\nTiles round a city it can't work, by game: ${unworkable
+    .map(({ listed, rivals }) => `${listed} (${rivals} a rival's)`)
+    .join(', ')}\n`
 );
 process.stdout.write(
   `\nEvery city's culture as the page is sent it, at the end of the first game: ${culture.goldPurchases.cityDataMs} ms for ${culture.goldPurchases.cities} cities\n`

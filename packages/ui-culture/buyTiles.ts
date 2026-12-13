@@ -1,4 +1,4 @@
-import { City, Coordinate, PlayerTile } from '@civ-clone/ui-protocol/types';
+import { City, PlayerTile } from '@civ-clone/ui-protocol/types';
 import {
   CityMapExtent,
   CityTileAction,
@@ -6,43 +6,11 @@ import {
   CityTileActionEntry,
 } from '@civ-clone/ui-city/components/lib/cityMapTiles';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
+import { TilePurchase, cultureOf, purchasesOf } from './cultureData';
+import { unusableTiles } from './unusable';
 import { t } from 'i18next';
 
-/** A tile a city could buy with gold, and its price, as `@civ-clone/culture` sends it with the city's `culture`. */
-export type TilePurchase = { x: number; y: number; cost: number };
-
-const isTile = (value: unknown): value is Coordinate =>
-  typeof value === 'object' &&
-  value !== null &&
-  Number.isInteger((value as Coordinate).x) &&
-  Number.isInteger((value as Coordinate).y);
-
-// The city's `culture`, as far as tile buying reads it: none for a city that isn't the player's own.
-const cultureOf = (
-  city: City
-): { purchases: TilePurchase[]; reach: Coordinate[] } | null => {
-  const culture = (city as { culture?: unknown }).culture as
-    | { purchases?: unknown; reach?: unknown }
-    | undefined;
-
-  if (typeof culture !== 'object' || culture === null) {
-    return null;
-  }
-
-  return {
-    purchases: Array.isArray(culture.purchases)
-      ? culture.purchases.filter(
-          (purchase): purchase is TilePurchase =>
-            isTile(purchase) && Number.isFinite((purchase as TilePurchase).cost)
-        )
-      : [],
-    reach: Array.isArray(culture.reach) ? culture.reach.filter(isTile) : [],
-  };
-};
-
-/** What `city` could buy with gold, the best first. */
-export const purchasesOf = (city: City): TilePurchase[] =>
-  cultureOf(city)?.purchases ?? [];
+export { purchasesOf };
 
 /**
  * What `city` could buy with gold on the tiles its map shows, the best first: those its player's world has, terrain
@@ -124,10 +92,14 @@ export const tileName = (
     ...asText,
   });
 
-/** The city screen's map shows every tile the city could come to hold, round its own (civ-clone/web-renderer#1976). */
+/**
+ * The city screen's map shows every tile the city could come to hold, round its own (civ-clone/web-renderer#1976), and
+ *  says which of its own it can't work (`unusableTiles`).
+ */
 export const cultureReach: CityMapExtent = {
   order: 10,
   tiles: (city) => cultureOf(city)?.reach ?? [],
+  unusable: (city) => unusableTiles(city),
 };
 
 /**
