@@ -59,6 +59,11 @@ const register = (game) => {
     //  turn, whichever pass gets there first: another add-on's own pass (Religion's faith), or the set's trade going
     //  to gold and science, hands the same yields to these rules again.
     new ProcessYield_1.default('base-yield-culture:city/process-yield/culture', new Criterion_1.default((cityYield, city) => !city.destroyed() && collected.get(city) !== game.turn.value()), new Effect_1.default((cityYield, city, cityYields) => {
+        // Every rule's criteria are checked before any effect runs, so the set's own rule for this yield (food running
+        //  out) may have destroyed the city since: a store made for it now would outlive it, saved for good.
+        if (city.destroyed()) {
+            return;
+        }
         collected.set(city, game.turn.value());
         game
             .extension(CultureStore_1.cultureStores)

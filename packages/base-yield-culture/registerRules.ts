@@ -32,6 +32,12 @@ export const register = (game: Game): void => {
           !city.destroyed() && collected.get(city) !== game.turn.value()
       ),
       new Effect((cityYield: Yield, city: City, cityYields: Yield[]): void => {
+        // Every rule's criteria are checked before any effect runs, so the set's own rule for this yield (food running
+        //  out) may have destroyed the city since: a store made for it now would outlive it, saved for good.
+        if (city.destroyed()) {
+          return;
+        }
+
         collected.set(city, game.turn.value());
         game
           .extension(cultureStores)
