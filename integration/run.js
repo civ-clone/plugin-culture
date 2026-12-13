@@ -159,13 +159,16 @@ const others = plain.offeredFor
   ]);
 
 const withOthers = plain.offered.filter((id) => id !== 'culture'),
+  togetherFile = path.join(directory, 'together.json'),
   together =
     withOthers.length === 0
       ? null
-      : play('ticked', path.join(directory, 'together.json'), {
+      : play('ticked', togetherFile, {
           CULTURE_ADD_ONS: withOthers.join(','),
           CULTURE_TURNS: '60',
-        });
+        }),
+  // And loaded (plugin-culture#24): the save names what it has because it has both, and holds the glue's beliefs.
+  loadedTogether = together === null ? null : play('load', togetherFile);
 
 // What is wrong with a game played with it ticked, by name: nothing, for one whose borders held.
 const unsound = (result) =>
@@ -410,6 +413,32 @@ if (together !== null && withOthers.includes('religion')) {
       culture.cultureReligion.offered,
     ],
     [3, true, [true, 1.5], 1, 0, 0, false],
+  ]);
+
+  // Each belief through Religion's own state, as the holy city is (plugin-culture#24), and the game with both ticked
+  //  saved and loaded: the save names the glue package, and the glue's beliefs it holds are there once it's loaded.
+  checks.push([
+    "with Religion ticked too, Ancestor Tales' Shrine makes 1 culture and Temple Chants' Temple 2, read through Religion's own state, none without them",
+    glue.beliefCulture,
+    {
+      ancestorTales: { without: 0, with: 1 },
+      templeChants: { without: 0, with: 2 },
+    },
+  ]);
+  checks.push([
+    'with Religion ticked too, the save names the glue package, and loads with the glue’s beliefs held as they were, and plays on',
+    [
+      together.also.includes('@civ-clone/culture-religion'),
+      together.glueBeliefs.some((held) => held.startsWith('AncestorTales:')),
+      together.glueBeliefs.some((held) => held.startsWith('TempleChants:')),
+      loadedTogether.failure,
+      loadedTogether.playedOn,
+      JSON.stringify(loadedTogether.glueBeliefsAtLoad) ===
+        JSON.stringify(together.glueBeliefs),
+      loadedTogether.workerErrors.length,
+      loadedTogether.addOnErrors,
+    ],
+    [true, true, true, null, true, true, 0, []],
   ]);
 }
 

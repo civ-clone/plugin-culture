@@ -703,7 +703,246 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
     }
   },
   // What `cultureReligion()` reads Religion's state with (plugin-culture#12), loaded as a game with Religion starts.
-  religionProbe: { stateOf?: any; FoundedReligion?: any } = {},
+  religionProbe: {
+    stateOf?: any;
+    FoundedReligion?: any;
+    Pantheon?: any;
+    HeldBelief?: any;
+    Shrine?: any;
+    Temple?: any;
+  } = {},
+  // The culture each of the glue's beliefs makes, read through Religion's own state (plugin-culture#24), as the holy
+  //  city's is: a city of a player with no pantheon is given an Ancestor Tales pantheon and a Shrine, and a religion
+  //  holding Temple Chants that it follows and a Temple, each measured by what its rule adds and then taken away again.
+  //  `null` where no city can be measured.
+  beliefCulture = (
+    state: any
+  ): {
+    ancestorTales: { without: number; with: number } | null;
+    templeChants: { without: number; with: number } | null;
+  } | null => {
+    const { FoundedReligion, Pantheon, HeldBelief, Shrine, Temple } =
+        religionProbe,
+      ancestorTales = defaultGame.classes.get('AncestorTalesBelief'),
+      templeChants = defaultGame.classes.get('TempleChantsBelief');
+
+    if (state === null || ancestorTales === null || templeChants === null) {
+      return null;
+    }
+
+    const cultureFrom = (city: any, provider: string): number =>
+        defaultGame.rules
+          .process(probe.CityYield, city, [])
+          .flat()
+          .flatMap((value: any) => value.values())
+          .filter(([, from]: [number, string]) => from === provider)
+          .reduce((sum: number, [value]: [number, string]) => sum + value, 0),
+      // `Building` stood in `city` while `measure` runs, where it has none.
+      withBuilding = <T>(city: any, Building: any, measure: () => T): T => {
+        const built = defaultGame.cityImprovements
+          .getByCity(city)
+          .some((improvement: any) => improvement instanceof Building)
+          ? null
+          : new Building(city, defaultGame.rules);
+
+        if (built !== null) {
+          defaultGame.cityImprovements.register(built);
+        }
+
+        try {
+          return measure();
+        } finally {
+          if (built !== null) {
+            defaultGame.cityImprovements.unregister(built);
+          }
+        }
+      },
+      cities = defaultGame.cities
+        .entries()
+        .filter((city: any) => !city.destroyed()),
+      // A player whose pantheon isn't on Ancestor Tales, none if any has none; a city not following a religion that
+      //  holds Temple Chants. Each measured without the belief and with it, so neither reads as already given.
+      lacking =
+        cities.find((city: any) => state.belief(city.player()) === null) ??
+        cities.find(
+          (city: any) => state.belief(city.player()) !== ancestorTales
+        ),
+      [Religion] = registry('core-religion:religions'),
+      unfollowed = cities.find(
+        (city: any) => !state.holds(state.majority(city), templeChants)
+      );
+
+    return {
+      ancestorTales:
+        lacking === undefined
+          ? null
+          : withBuilding(lacking, Shrine, () => {
+              const pantheons = state.pantheons(),
+                own = pantheons.byPlayer(lacking.player()),
+                made = new Pantheon(
+                  lacking.player(),
+                  ancestorTales,
+                  0,
+                  pantheons
+                );
+
+              // Its own pantheon set aside while it's measured on Ancestor Tales.
+              if (own !== null) {
+                pantheons.unregister(own);
+              }
+
+              try {
+                const without = cultureFrom(
+                  lacking,
+                  'culture-religion:ancestor-tales'
+                );
+
+                pantheons.register(made);
+
+                try {
+                  return {
+                    without,
+                    with: cultureFrom(
+                      lacking,
+                      'culture-religion:ancestor-tales'
+                    ),
+                  };
+                } finally {
+                  pantheons.unregister(made);
+                }
+              } finally {
+                if (own !== null) {
+                  pantheons.register(own);
+                }
+              }
+            }),
+      templeChants:
+        unfollowed === undefined || Religion === undefined
+          ? null
+          : withBuilding(unfollowed, Temple, () => {
+              const founded = state.founded(),
+                held = state.heldBeliefs(),
+                made = new FoundedReligion(
+                  Religion,
+                  unfollowed.player(),
+                  unfollowed,
+                  0,
+                  founded
+                ),
+                belief = new HeldBelief(made, templeChants, held),
+                without = cultureFrom(
+                  unfollowed,
+                  'culture-religion:temple-chants'
+                );
+
+              founded.register(made);
+              held.register(belief);
+
+              // Outweighing every other religion there, so the city follows it.
+              const pressure = state
+                .pressures()
+                .add(unfollowed, made, 1_000_000);
+
+              try {
+                return {
+                  without,
+                  with: cultureFrom(
+                    unfollowed,
+                    'culture-religion:temple-chants'
+                  ),
+                };
+              } finally {
+                state.pressures().unregister(pressure);
+                held.unregister(belief);
+                founded.unregister(made);
+              }
+            }),
+    };
+  },
+  // The glue's beliefs held in the game, for a save to be checked against once loaded (plugin-culture#24): each
+  //  pantheon on Ancestor Tales and each religion holding Temple Chants, by its player's place among the players.
+  glueBeliefsHeld = (): string[] => {
+    const players = defaultGame.players.entries(),
+      at = (player: any): number => players.indexOf(player);
+
+    return [
+      ...registry('core-religion:pantheons')
+        .filter(
+          (pantheon: any) =>
+            typeNameOf(pantheon.belief()) === 'AncestorTalesBelief'
+        )
+        .map((pantheon: any) => `AncestorTales:${at(pantheon.player())}`),
+      ...registry('core-religion:held-beliefs')
+        .filter(
+          (held: any) => typeNameOf(held.belief()) === 'TempleChantsBelief'
+        )
+        .map(
+          (held: any) =>
+            `TempleChants:${at(held.religion().founder())}:${typeNameOf(
+              held.religion().religion()
+            )}`
+        ),
+    ].sort();
+  },
+  // Before a game with Religion too is saved (plugin-culture#24): a player with no pantheon is given one on Ancestor
+  //  Tales, and, where no religion holds it, a religion founded in their city is given Temple Chants, so the save has
+  //  both to be loaded, whatever the computer players chose.
+  holdGlueBeliefs = (): void => {
+    const { FoundedReligion, Pantheon, HeldBelief, stateOf } = religionProbe,
+      state = stateOf?.(defaultGame) ?? null,
+      ancestorTales = defaultGame.classes.get('AncestorTalesBelief'),
+      templeChants = defaultGame.classes.get('TempleChantsBelief');
+
+    if (state === null || ancestorTales === null || templeChants === null) {
+      return;
+    }
+
+    const cities = defaultGame.cities
+      .entries()
+      .filter((city: any) => !city.destroyed());
+
+    if (state.pantheons().byBelief(ancestorTales).length === 0) {
+      const city = cities.find(
+        (candidate: any) => state.belief(candidate.player()) === null
+      );
+
+      if (city !== undefined) {
+        state
+          .pantheons()
+          .register(
+            new Pantheon(city.player(), ancestorTales, turns, state.pantheons())
+          );
+      }
+    }
+
+    if (!state.heldBeliefs().isHeld(templeChants)) {
+      const founded = state.founded(),
+        [religion] = founded.entries(),
+        [Religion] = registry('core-religion:religions'),
+        city = cities[0],
+        holding =
+          religion ??
+          (city === undefined || Religion === undefined
+            ? null
+            : new FoundedReligion(
+                Religion,
+                city.player(),
+                city,
+                turns,
+                founded
+              ));
+
+      if (holding !== null) {
+        if (religion === undefined) {
+          founded.register(holding);
+        }
+
+        state
+          .heldBeliefs()
+          .register(new HeldBelief(holding, templeChants, state.heldBeliefs()));
+      }
+    }
+  },
   // Culture and Religion together: whether the glue package's rules and beliefs are in the game, whether computer
   //  players weigh its beliefs, and the culture a holy city makes of its own. A city is made a holy city for the
   //  measure, as few religions are founded in a short game, and then each holy city founded in play is measured too.
@@ -791,6 +1030,7 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
               state.beliefWeight(templeChants, player),
             ],
       holyCityCulture: measured(),
+      beliefCulture: beliefCulture(state),
       holyCitiesFounded:
         state === null
           ? []
@@ -818,6 +1058,19 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
       ).stateOf;
       religionProbe.FoundedReligion = (
         await import('@civ-clone/core-religion/FoundedReligion')
+      ).default;
+      // For the glue's beliefs, forced as a holy city is (plugin-culture#24).
+      religionProbe.Pantheon = (
+        await import('@civ-clone/core-religion/Pantheon')
+      ).default;
+      religionProbe.HeldBelief = (
+        await import('@civ-clone/core-religion/HeldBelief')
+      ).default;
+      religionProbe.Shrine = (
+        await import('@civ-clone/religion/Shrine')
+      ).default;
+      religionProbe.Temple = (
+        await import('@civ-clone/base-city-improvement-temple/Temple')
       ).default;
     }
 
@@ -992,6 +1245,14 @@ new Game(
       );
     }
 
+    // Measured before the glue's beliefs are made sure of for the save, which could give the only player without a
+    //  pantheon one, or every city Temple Chants (plugin-culture#24).
+    const played = culture();
+
+    if (scenario === 'ticked' && ALSO.includes('religion')) {
+      holdGlueBeliefs();
+    }
+
     const written = saved();
 
     writeFileSync(file, JSON.stringify(written));
@@ -1002,7 +1263,7 @@ new Game(
       offeredFor:
         pluginSets.addOns.find(({ id }) => id === 'culture')?.sets ?? [],
       present: present(),
-      culture: culture(),
+      culture: played,
       territorySent: territorySent(),
       turnsPlayed: turns,
       players: defaultGame.players
@@ -1010,6 +1271,8 @@ new Game(
         .filter((player) => defaultGame.cities.getByPlayer(player).length > 0)
         .length,
       addOns: written.addOns ?? null,
+      also: written.also ?? [],
+      glueBeliefs: glueBeliefsHeld(),
       inManifest: written.engine.plugins['@civ-clone/culture'] ?? null,
       saved: Object.keys(written.registries).filter((name) =>
         /^(core-territory|base-yield-culture|culture):/.test(name)
@@ -1034,8 +1297,12 @@ new Game(
 
   let loadedAs: ReturnType<typeof culture> | null = null;
 
+  // And the glue's beliefs held as it loads (plugin-culture#24), before anyone can choose another.
+  let glueLoaded: string[] | null = null;
+
   onLoaded = () => {
     loadedAs ??= culture();
+    glueLoaded ??= glueBeliefsHeld();
   };
 
   receivers.get('load')!({ data: JSON.stringify(read) });
@@ -1050,7 +1317,8 @@ new Game(
     return;
   }
 
-  const atLoad = loadedAs ?? culture(),
+  const glueBeliefsAtLoad = glueLoaded ?? glueBeliefsHeld(),
+    atLoad = loadedAs ?? culture(),
     turnsAtLoad = turns,
     playedOn = await until(() => turns >= turnsAtLoad + 5);
 
@@ -1058,6 +1326,7 @@ new Game(
     failure,
     playedOn,
     present: present(),
+    glueBeliefsAtLoad,
     atLoad,
     later: culture(),
     workerErrors: workerErrors(),
