@@ -1,4 +1,5 @@
 import City from '@civ-clone/core-city/City';
+import Player from '@civ-clone/core-player/Player';
 import Game from '@civ-clone/core-game/Game';
 import Tile from '@civ-clone/core-world/Tile';
 /**
@@ -16,3 +17,12 @@ export declare const nextTile: (game: Game, city: City) => Tile | null;
  *  or for a city from before the game had territory.
  */
 export declare const found: (game: Game, city: City) => void;
+/**
+ * `player` sees `tiles`, which its cities hold (plugin-culture#14): a square its borders take in is on its map, as in
+ *  Civilization V. Only squares not seen before are told of. A player with no map, as the barbarians may be, sees none.
+ */
+export declare const reveal: (
+  game: Game,
+  player: Player,
+  tiles: Tile[]
+) => void;

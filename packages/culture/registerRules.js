@@ -84,10 +84,12 @@ const register = (game) => {
         }
         store.spend(cost);
         owners.claim(tile, city);
+        (0, borders_1.reveal)(game, city.player(), [tile]);
     }, 
     // A city holds its first tiles, and opens any hut on them.
     foundCity = (city) => {
         (0, borders_1.found)(game, city);
+        (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
         (0, huts_1.openHuts)(game, city, owners.tilesOf(city), isBarbarian_1.default);
     }, 
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
@@ -102,7 +104,10 @@ const register = (game) => {
         releaseHeldTiles();
     })), 
     // And opens any hut on them: last, once the city is whole, as what tells its player of the hut sends the city.
-    new Created_1.default('culture:city/created/huts', new Priorities_1.Low(), new Effect_1.default((city) => (0, huts_1.openHuts)(game, city, owners.tilesOf(city), isBarbarian_1.default))), 
+    new Created_1.default('culture:city/created/huts', new Priorities_1.Low(), new Effect_1.default((city) => {
+        (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
+        (0, huts_1.openHuts)(game, city, owners.tilesOf(city), isBarbarian_1.default);
+    })), 
     // A city gone holds nothing.
     new Destroyed_1.default('culture:city/destroyed/territory', new Effect_1.default((city) => {
         owners.releaseCity(city);
@@ -124,6 +129,8 @@ const register = (game) => {
             .filter((city) => !city.destroyed())
             .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
+        // Every square their cities hold is on their map: one taken with a city, or held in a save from before.
+        cities.forEach((city) => (0, borders_1.reveal)(game, player, owners.tilesOf(city)));
         // A hut still standing in this player's borders opens for them: one taken in before huts opened, in a save
         //  from then.
         game.goodyHuts.entries().forEach((goodyHut) => {

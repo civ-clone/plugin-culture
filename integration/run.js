@@ -320,6 +320,16 @@ checks.push([
 ]);
 
 checks.push([
+  'every square a player holds is on its map, after playing and after a load',
+  [
+    culture.unseenHeld,
+    loaded.later.unseenHeld,
+    ...others.map(([, result]) => result.culture.unseenHeld),
+  ],
+  [0, 0, ...others.map(() => 0)],
+]);
+
+checks.push([
   "no unit that fights walks into a treaty partner's borders and keeps the treaty",
   ticked.borders.trespasses,
   [],

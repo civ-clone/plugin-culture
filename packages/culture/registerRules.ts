@@ -9,7 +9,7 @@ import {
   WONDER_CULTURE,
   tileCost,
 } from './numbers';
-import { found, nextTile } from './lib/borders';
+import { found, reveal, nextTile } from './lib/borders';
 import { opening, openHuts, outcomes } from './lib/huts';
 import ActionPerformed from '@civ-clone/core-goody-hut/Rules/ActionPerformed';
 import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
@@ -129,10 +129,12 @@ export const register = (game: Game): void => {
 
       store.spend(cost);
       owners.claim(tile, city);
+      reveal(game, city.player(), [tile]);
     },
     // A city holds its first tiles, and opens any hut on them.
     foundCity = (city: City): void => {
       found(game, city);
+      reveal(game, city.player(), owners.tilesOf(city));
       openHuts(game, city, owners.tilesOf(city), isBarbarian);
     },
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
@@ -156,9 +158,10 @@ export const register = (game: Game): void => {
     new CityCreated(
       'culture:city/created/huts',
       new Low(),
-      new Effect((city: City): void =>
-        openHuts(game, city, owners.tilesOf(city), isBarbarian)
-      )
+      new Effect((city: City): void => {
+        reveal(game, city.player(), owners.tilesOf(city));
+        openHuts(game, city, owners.tilesOf(city), isBarbarian);
+      })
     ),
     // A city gone holds nothing.
     new CityDestroyed(
@@ -195,6 +198,8 @@ export const register = (game: Game): void => {
           .filter((city) => !city.destroyed())
           .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
+        // Every square their cities hold is on their map: one taken with a city, or held in a save from before.
+        cities.forEach((city) => reveal(game, player, owners.tilesOf(city)));
         // A hut still standing in this player's borders opens for them: one taken in before huts opened, in a save
         //  from then.
         game.goodyHuts.entries().forEach((goodyHut): void => {

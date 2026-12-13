@@ -6,6 +6,7 @@ import {
   MAXIMUM_DISTANCE,
 } from '../numbers';
 import City from '@civ-clone/core-city/City';
+import Player from '@civ-clone/core-player/Player';
 import Game from '@civ-clone/core-game/Game';
 import Tile from '@civ-clone/core-world/Tile';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
@@ -94,4 +95,24 @@ export const found = (game: Game, city: City): void => {
     .getNeighbours()
     .filter((tile) => claimable(game, city, tile))
     .forEach((tile) => owners.claim(tile, city));
+};
+
+/**
+ * `player` sees `tiles`, which its cities hold (plugin-culture#14): a square its borders take in is on its map, as in
+ *  Civilization V. Only squares not seen before are told of. A player with no map, as the barbarians may be, sees none.
+ */
+export const reveal = (game: Game, player: Player, tiles: Tile[]): void => {
+  const playerWorld = game.playerWorlds
+    .getBy('player', player)
+    .find((candidate) => candidate.player() === player);
+
+  if (playerWorld === undefined) {
+    return;
+  }
+
+  const unseen = tiles.filter((tile) => !playerWorld.includes(tile));
+
+  if (unseen.length > 0) {
+    playerWorld.register(...unseen);
+  }
 };
