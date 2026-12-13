@@ -12,6 +12,8 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   aim for one.
 - A treaty partner's land is every tile they hold: units at peace keep out, or break the treaty as each set says, and a
   unit caught inside when peace is made or a border grows can walk out. At war, borders don't stop anyone.
+- A hut a city's borders take in, as it's founded or as they grow, opens for its player, with whatever the set's huts
+  give, and they're told of it. A barbarian city's borders scatter it.
 - Computer players build Monuments.
 - The map draws each player's borders, in 2D and 3D, from each city's `territory`.
 

@@ -167,17 +167,23 @@ const withOthers = plain.offered.filter((id) => id !== 'culture'),
           CULTURE_TURNS: '60',
         });
 
-const sound = (result) =>
-  result.error === undefined &&
-  result.workerErrors.length === 0 &&
-  result.addOnErrors.length === 0 &&
-  result.culture.lookupsAgree &&
-  result.culture.homeless === 0 &&
-  result.culture.heldByGone === 0 &&
-  result.culture.workedAcross === 0 &&
-  result.culture.workedUnheld === 0 &&
-  result.borders.trespasses.length === 0 &&
-  result.culture.grown > 0;
+// What is wrong with a game played with it ticked, by name: nothing, for one whose borders held.
+const unsound = (result) =>
+  Object.fromEntries(
+    Object.entries({
+      error: result.error === undefined ? null : result.error,
+      workerErrors: result.workerErrors.length,
+      addOnErrors: result.addOnErrors.length === 0 ? 0 : result.addOnErrors,
+      lookupsAgree: result.culture?.lookupsAgree === true ? null : false,
+      homeless: result.culture?.homeless,
+      heldByGone: result.culture?.heldByGone,
+      workedAcross: result.culture?.workedAcross,
+      workedUnheld: result.culture?.workedUnheld,
+      hutsInBorders: result.culture?.hutsInBorders,
+      trespasses: result.borders?.trespasses.length,
+      notGrown: result.culture?.grown > 0 ? 0 : 1,
+    }).filter(([, value]) => value !== 0 && value !== null)
+  );
 
 const checks = [
   ['the add-on is offered', plain.offered.includes('culture'), true],
@@ -269,19 +275,35 @@ const checks = [
   ],
   ...others.map(([set, result]) => [
     `${set}: played with it ticked, its borders hold`,
-    sound(result),
-    true,
+    unsound(result),
+    {},
   ]),
   ...(together === null
     ? []
     : [
         [
           `played with ${withOthers.join(', ')} ticked too, its borders hold`,
-          sound(together),
-          true,
+          unsound(together),
+          {},
         ],
       ]),
 ];
+
+// Huts opened by borders, in any of the games played with it (plugin-culture#10): not every world has a hut where a
+//  border grows.
+const hutsClaimed = [culture, ...others.map(([, result]) => result.culture)]
+  .concat(together === null ? [] : [together.culture])
+  .reduce(
+    (sum, result) =>
+      sum + Object.values(result.hutsClaimed ?? {}).reduce((a, b) => a + b, 0),
+    0
+  );
+
+checks.push([
+  "a hut a city's borders take in opens for its player, somewhere, and none is left standing in anyone's borders",
+  [hutsClaimed > 0, culture.hutsInBorders, loaded.later.hutsInBorders],
+  [true, 0, 0],
+]);
 
 checks.push([
   "no unit that fights walks into a treaty partner's borders and keeps the treaty",
@@ -326,6 +348,11 @@ const tilesHeld = Object.values(culture.territory).reduce(
   0
 );
 
+process.stdout.write(
+  `\nHuts opened by borders: ${hutsClaimed} (${JSON.stringify(
+    culture.hutsClaimed
+  )} in the first game)\n`
+);
 process.stdout.write(
   `\nBorders: ${ticked.borders.walkedOut} moves out of a partner's land; ${ticked.borders.inPartnersLand} fighting units left standing in one at the end\n`
 );

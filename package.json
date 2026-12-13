@@ -7,6 +7,7 @@
     "build": "npm run ts:compile && npm run prettier:format",
     "prettier:check": "prettier --config .prettierrc --check 'packages/**/*.ts' 'integration/*.{ts,js}' README.md",
     "prettier:format": "prettier --config .prettierrc --write 'packages/**/*.ts' 'integration/*.{ts,js}' README.md",
+    "pretest": "npm run ts:compile",
     "test": "ts-mocha -p tsconfig.json 'packages/*/tests/*.test.ts'",
     "ts:compile": "tsc --build tsconfig.build.json"
   },
@@ -15,6 +16,7 @@
     "@civ-clone/base-city-improvement-monument": "link:./packages/base-city-improvement-monument",
     "@civ-clone/base-city-improvement-palace": "^0.1.0",
     "@civ-clone/base-city-improvement-temple": "^0.1.0",
+    "@civ-clone/base-civilization-barbarian": "^0.1.1",
     "@civ-clone/base-player": "^0.1.2",
     "@civ-clone/base-yield-culture": "link:./packages/base-yield-culture",
     "@civ-clone/core-city": "^0.1.28",
@@ -23,6 +25,7 @@
     "@civ-clone/core-city-improvement": "^0.1.9",
     "@civ-clone/core-data-object": "^0.1.20",
     "@civ-clone/core-game": "^0.1.20",
+    "@civ-clone/core-goody-hut": "^0.1.7",
     "@civ-clone/core-player": "^0.1.10",
     "@civ-clone/core-registry": "^0.1.6",
     "@civ-clone/core-rule": "^0.1.11",
