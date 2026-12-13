@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.canGrow = exports.cultureWonders = void 0;
+exports.register = exports.canGrow = exports.requiresAdvance = exports.cultureWonders = void 0;
 const numbers_1 = require("./numbers");
 const borders_1 = require("./lib/borders");
 const huts_1 = require("./lib/huts");
@@ -11,6 +11,7 @@ const ActionPerformed_1 = __importDefault(require("@civ-clone/core-goody-hut/Rul
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
 const Wonders_1 = require("@civ-clone/base-wonder-culture/Wonders");
 const Banking_1 = __importDefault(require("@civ-clone/base-science-advance-banking/Banking"));
+const Requirement_1 = require("@civ-clone/core-requirement/Requirement");
 const Build_1 = __importDefault(require("@civ-clone/core-city-build/Rules/Build"));
 const BuildMonument_1 = __importDefault(require("./Strategies/BuildMonument"));
 const Colosseum_1 = __importDefault(require("@civ-clone/base-city-improvement-colosseum/Colosseum"));
@@ -53,6 +54,8 @@ const wonders = [
     [Wonders_1.HilltopStatue, numbers_1.HILLTOP_STATUE_COST, numbers_1.HILLTOP_STATUE_CULTURE, Plastics_1.default],
 ];
 exports.cultureWonders = wonders.map(([WonderType]) => WonderType);
+/** The advance each Wonder of culture needs, as `game.requirements` entries. */
+exports.requiresAdvance = (0, Requirement_1.table)('culture:city/build/requires-advance', 'requires', wonders.map(([WonderType, , , AdvanceType]) => [WonderType, AdvanceType]));
 // Each game's cities' room to grow, by the game, for what reads it outside the rules: the data the client is sent.
 const growthOf = new WeakMap();
 /**
@@ -118,7 +121,15 @@ const register = (game) => {
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
     canGrow = new Map();
     game.availableCityBuildItems.register(Monument_1.default, ...exports.cultureWonders);
-    game.classes.register(Monument_1.default);
+    // Each Wonder of culture needs its advance: a rule each, and the Civilopedia says so.
+    game.requirements.add((entry) => entry.relation !== 'requires'
+        ? []
+        : [
+            new Build_1.default(entry.id, entry.subject, new Criterion_1.default((city, BuildItem) => BuildItem === entry.subject), new Effect_1.default((city) => new Criterion_1.default(() => (0, Requirement_1.met)(entry, (target) => game.playerResearch
+                .getBy('player', city.player())
+                .some((research) => research.completed(target)))))),
+        ], ...exports.requiresAdvance);
+    game.classes.register(Monument_1.default, ...exports.cultureWonders);
     game.rules.register(
     // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
     //  tile to work, which it may only take from the city's territory.
@@ -197,14 +208,9 @@ const register = (game) => {
     })), 
     // The Monument: any city can build it.
     ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), 
-    // The Wonders of culture, each once its player knows its advance; built once in the world, as the sets' Wonders
-    //  are, by the sets' own rules for any Wonder, which their computer players build as they build theirs.
-    ...wonders.flatMap(([WonderType, cost, , AdvanceType]) => [
-        ...(0, BuildCost_1.buildCost)(WonderType, cost, 'culture:city/build-cost'),
-        new Build_1.default(`culture:city/build/requires-advance/${WonderType.name}`, WonderType, new Criterion_1.default((city, BuildItem) => BuildItem === WonderType), new Effect_1.default((city) => new Criterion_1.default(() => game.playerResearch
-            .getByPlayer(city.player())
-            .completed(AdvanceType)))),
-    ]), new BuildPriority_1.default('culture:city/build-priority/monument', new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Monument_1.default &&
+    // The Wonders of culture: what each costs. Each is offered once its player knows its advance (`requiresAdvance`),
+    //  and built once in the world, as the sets' Wonders are, by the sets' own rules for any Wonder.
+    ...wonders.flatMap(([WonderType, cost]) => (0, BuildCost_1.buildCost)(WonderType, cost, 'culture:city/build-cost')), new BuildPriority_1.default('culture:city/build-priority/monument', new Criterion_1.default((cityBuild, BuildItem) => BuildItem === Monument_1.default &&
         game.cityGrowth.getByCity(cityBuild.city()).size() >=
             numbers_1.MONUMENT_FROM_SIZE), new Effect_1.default(() => numbers_1.MONUMENT_PRIORITY)), 
     // What makes culture: the Monument, and the sets' own Palace, Temple and Cathedral.

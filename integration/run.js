@@ -395,6 +395,8 @@ process.stdout.write(
 process.stdout.write(
   `\nCulture buildings standing (Colosseum, Library, University, Courthouse): ${games
     .map((result) => result.cultureBuildings)
+    .join(', ')}; cities whose player knows Philosophy: ${games
+    .map((result) => result.philosophyCities)
     .join(', ')}; Wonders of culture built: ${JSON.stringify(
     games.map((result) => result.cultureWonders)
   )}\n`

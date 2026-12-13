@@ -34,6 +34,12 @@ import {
 } from '@civ-clone/base-wonder-culture/Wonders';
 import Advance from '@civ-clone/core-science/Advance';
 import Banking from '@civ-clone/base-science-advance-banking/Banking';
+import {
+  Requirement,
+  Target,
+  met,
+  table,
+} from '@civ-clone/core-requirement/Requirement';
 import Build from '@civ-clone/core-city-build/Rules/Build';
 import BuildMonument from './Strategies/BuildMonument';
 import Colosseum from '@civ-clone/base-city-improvement-colosseum/Colosseum';
@@ -90,6 +96,13 @@ const wonders: [typeof Wonder, number, number, typeof Advance][] = [
 
 export const cultureWonders: (typeof Wonder)[] = wonders.map(
   ([WonderType]) => WonderType
+);
+
+/** The advance each Wonder of culture needs, as `game.requirements` entries. */
+export const requiresAdvance: Requirement[] = table(
+  'culture:city/build/requires-advance',
+  'requires',
+  wonders.map(([WonderType, , , AdvanceType]) => [WonderType, AdvanceType])
 );
 
 // Each game's cities' room to grow, by the game, for what reads it outside the rules: the data the client is sent.
@@ -190,7 +203,36 @@ export const register = (game: Game): void => {
     canGrow = new Map<City, boolean>();
 
   game.availableCityBuildItems.register(Monument, ...cultureWonders);
-  game.classes.register(Monument);
+  // Each Wonder of culture needs its advance: a rule each, and the Civilopedia says so.
+  game.requirements.add(
+    (entry: Requirement): Build[] =>
+      entry.relation !== 'requires'
+        ? []
+        : [
+            new Build(
+              entry.id,
+              entry.subject,
+              new Criterion(
+                (city: City, BuildItem: unknown): boolean =>
+                  BuildItem === entry.subject
+              ),
+              new Effect(
+                (city: City) =>
+                  new Criterion((): boolean =>
+                    met(entry, (target: Target): boolean =>
+                      game.playerResearch
+                        .getBy('player', city.player())
+                        .some((research) =>
+                          research.completed(target as typeof Advance)
+                        )
+                    )
+                  )
+              )
+            ),
+          ],
+    ...requiresAdvance
+  );
+  game.classes.register(Monument, ...cultureWonders);
 
   game.rules.register(
     // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
@@ -324,26 +366,11 @@ export const register = (game: Game): void => {
 
     // The Monument: any city can build it.
     ...buildCost(Monument, MONUMENT_COST, 'culture:city/build-cost'),
-    // The Wonders of culture, each once its player knows its advance; built once in the world, as the sets' Wonders
-    //  are, by the sets' own rules for any Wonder, which their computer players build as they build theirs.
-    ...wonders.flatMap(([WonderType, cost, , AdvanceType]) => [
-      ...buildCost(WonderType, cost, 'culture:city/build-cost'),
-      new Build(
-        `culture:city/build/requires-advance/${WonderType.name}`,
-        WonderType,
-        new Criterion(
-          (city: City, BuildItem: unknown): boolean => BuildItem === WonderType
-        ),
-        new Effect(
-          (city: City): Criterion =>
-            new Criterion((): boolean =>
-              game.playerResearch
-                .getByPlayer(city.player())
-                .completed(AdvanceType)
-            )
-        )
-      ),
-    ]),
+    // The Wonders of culture: what each costs. Each is offered once its player knows its advance (`requiresAdvance`),
+    //  and built once in the world, as the sets' Wonders are, by the sets' own rules for any Wonder.
+    ...wonders.flatMap(([WonderType, cost]) =>
+      buildCost(WonderType, cost, 'culture:city/build-cost')
+    ),
     new BuildPriority(
       'culture:city/build-priority/monument',
       new Criterion(

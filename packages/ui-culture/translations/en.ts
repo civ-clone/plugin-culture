@@ -14,6 +14,13 @@ i18next.addResources('en', 'city', {
   'Improvement.HilltopStatue.name': 'Hilltop Statue',
 });
 
+i18next.addResources('en', 'wonder', {
+  'MarbleTemple.name': 'Marble Temple',
+  'GrandGallery.name': 'Grand Gallery',
+  'GrandMuseum.name': 'Grand Museum',
+  'HilltopStatue.name': 'Hilltop Statue',
+});
+
 i18next.addResources('en', 'yield', {
   'Culture.name': 'Culture',
 });

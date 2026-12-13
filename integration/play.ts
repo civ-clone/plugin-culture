@@ -303,8 +303,7 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
             'HilltopStatue',
           ].includes(name)
         ),
-      // Cities offered the Marble Temple whose player doesn't know Philosophy, and cities whose player does that
-      //  aren't, while it stands nowhere: each should be none.
+      // Cities offered the Marble Temple, while it stands nowhere, whose player doesn't know Philosophy: none.
       marbleTempleMisoffered: defaultGame.cities
         .entries()
         .filter((city: any) => !city.destroyed())
@@ -327,8 +326,22 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
               .available()
               .some((Item: any) => typeNameOf(Item) === 'MarbleTemple');
 
-          return built ? offered : offered !== knows;
+          // One-sided: a set may refuse Wonders to a player for reasons of its own (Civ1's computer players while a
+          //  person plays), so a player who knows it isn't always offered it.
+          return !built && offered && !knows;
         }).length,
+      // Cities whose player knows Philosophy: how far the check above was put to the test.
+      philosophyCities: defaultGame.cities.entries().filter(
+        (city: any) =>
+          !city.destroyed() &&
+          defaultGame.playerResearch
+            .getByPlayer(city.player())
+            .complete()
+            .some(
+              (advance: any) =>
+                typeNameOf(advance.constructor as never) === 'Philosophy'
+            )
+      ).length,
       // Cities that have bought a tile with culture.
       grown: stores.filter((store) => store.spentOn() > 0).length,
       tilesBought: stores.reduce((sum, store) => sum + store.spentOn(), 0),
@@ -510,11 +523,11 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
 
     defaultGame.cityImprovements.register(library);
 
-    const after = cultureOf();
-
-    defaultGame.cityImprovements.unregister(library);
-
-    return after - before;
+    try {
+      return cultureOf() - before;
+    } finally {
+      defaultGame.cityImprovements.unregister(library);
+    }
   },
   countChanges = async (): Promise<void> => {
     probe.Library = (

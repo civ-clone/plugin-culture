@@ -7,7 +7,8 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
 - A Monument, a Palace, a Temple, a Cathedral, a Colosseum, a Library, a University or a Courthouse produces culture in
   its city each turn, and so does each Wonder. Four Wonders of culture, one an era, produce the most: the Marble Temple
   (after Philosophy), the Grand Gallery (Banking), the Grand Museum (Democracy) and the Hilltop Statue (Plastics), which
-  also makes its player's tiles a third cheaper. Each has its picture in the pixel-art packs and a look on the 3D map.
+  also makes its player's tiles a third cheaper. Each has its picture in the pixel-art packs. In Civ1's sets the computer
+  players don't build them while a person plays, as they build none of Civ1's own (they're given Civ1's instead).
 - Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: 15 culture for
   the first, and more for each after it (`15 + (10n)^1.1`).
 - A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
