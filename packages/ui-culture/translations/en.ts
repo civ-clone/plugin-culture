@@ -3,9 +3,8 @@ import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'addon', {
   'culture.name': 'Culture',
-  'culture.description': `Cities produce ${yieldMark(
-    'Culture'
-  )}culture, which grows their borders a tile at a time. A tile another player holds can’t be worked.`,
+  'culture.description':
+    'Cities produce culture, which grows their borders a tile at a time. A tile another player holds can’t be worked.',
 });
 
 i18next.addResources('en', 'city', {
