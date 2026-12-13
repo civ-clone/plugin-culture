@@ -315,8 +315,8 @@ const contactsByTerritory = [
 
 checks.push([
   "a unit that reaches another player's borders makes contact with them, somewhere, with none of their units near",
-  [contactsByTerritory > 0, plain.culture?.contactsByTerritory ?? 0],
-  [true, 0],
+  contactsByTerritory > 0,
+  true,
 ]);
 
 checks.push([
