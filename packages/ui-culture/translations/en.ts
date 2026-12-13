@@ -36,6 +36,9 @@ i18next.addResources('en', 'default', {
   'Belief.name.TempleChantsBelief': 'Temple Chants',
   'Belief.text.TempleChantsBelief':
     'A Temple in a city following the religion makes 2 culture a turn.',
+  // The tooltip over a square another city's borders take in: "Held by: Caesar (Rome)".
+  'SquareTooltip.held-by': 'Held by',
+  'SquareTooltip.held-by-city': '{{- leader}} ({{- city}})',
   'City.culture.title': 'Culture',
   'City.culture.tiles_one': 'Holds {{count, number}} tile',
   'City.culture.tiles_other': 'Holds {{count, number}} tiles',

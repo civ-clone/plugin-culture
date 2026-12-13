@@ -9,7 +9,9 @@ import hilltopStatue from './art/wonders/hilltopstatue.png';
 import marbleTemple from './art/wonders/marbletemple.png';
 import drawCulture, { CULTURE_DRAWING_VERSION } from './drawCulture';
 import { landmarkLooks } from '@civ-clone/ui-map/lib/landmarkLooks';
+import heldByRows from './heldBy';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
+import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 
 /**
@@ -21,6 +23,8 @@ import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
  *  - each Wonder of culture has its picture in each pixel-art pack and Civilization's imported set;
  *  - Culture has its icon, a note of music, in each pixel-art pack and Civilization's imported set; on the 3D map it's
  *    drawn in code, as the map's own yields are (`drawCulture.ts`).
+ *  - the tooltip over a square another city's borders take in says who holds it (`heldBy.ts`), for squares the player
+ *    has seen, as the map asks only of those.
  * The borders themselves are the map's own, drawn from each city's `territory`.
  * Everything is registered through `scope`, so it goes when the game is left.
  */
@@ -32,6 +36,10 @@ export default (scope: GameScope): void => {
     drawn: { version: CULTURE_DRAWING_VERSION, draw: drawCulture },
   });
   scope.register(citySections, 'culture', cityCultureSection);
+  scope.register(squareTooltipRows, 'culture', {
+    order: 10,
+    rows: (tile, playerId, context) => heldByRows(context.holder(), tile.city),
+  });
   scope.register(landmarkLooks, 'Monument', { like: 'Temple', scale: 0.5 });
   scope.register(pluginArt, 'culture-icons', {
     packs: ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart', 'civ1'],
