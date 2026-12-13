@@ -54,6 +54,9 @@ import { nextTileCost } from './lib/cost';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
 import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
+import TerrainWorkSite, {
+  isRouteJob,
+} from '@civ-clone/base-strategy-terrain-work/Rules/TerrainWorkSite';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import Cathedral from '@civ-clone/base-city-improvement-cathedral/Cathedral';
 import City from '@civ-clone/core-city/City';
@@ -93,7 +96,6 @@ const wonders: [typeof Wonder, number, number, typeof Advance][] = [
   [GrandMuseum, GRAND_MUSEUM_COST, GRAND_MUSEUM_CULTURE, Democracy],
   [HilltopStatue, HILLTOP_STATUE_COST, HILLTOP_STATUE_CULTURE, Plastics],
 ];
-
 export const cultureWonders: (typeof Wonder)[] = wonders.map(
   ([WonderType]) => WonderType
 );
@@ -362,6 +364,17 @@ export const register = (game: Game): void => {
 
         return holder === null || holder === player;
       })
+    ),
+
+    // A worker working of its own accord (a computer player's, or a player's on Automate) works only tiles its player
+    //  holds (civ-clone/plugin-culture#26), apart from roads and railroads, which it builds wherever connections need
+    //  them. A player's own orders are unrestricted.
+    new TerrainWorkSite(
+      'culture:unit/terrain-work-site/territory',
+      new Effect(
+        (tile: Tile, player: Player, job: string): boolean =>
+          isRouteJob(job) || owners.ownerOf(tile) === player
+      )
     ),
 
     // The Monument: any city can build it.

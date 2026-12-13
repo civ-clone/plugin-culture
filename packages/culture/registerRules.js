@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -25,6 +58,7 @@ const cost_1 = require("./lib/cost");
 const BuildPriority_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildPriority"));
 const CanBeWorked_1 = __importDefault(require("@civ-clone/core-city/Rules/CanBeWorked"));
 const CanFoundCity_1 = __importDefault(require("@civ-clone/core-city/Rules/CanFoundCity"));
+const TerrainWorkSite_1 = __importStar(require("@civ-clone/base-strategy-terrain-work/Rules/TerrainWorkSite"));
 const Captured_1 = __importDefault(require("@civ-clone/core-city/Rules/Captured"));
 const Cathedral_1 = __importDefault(require("@civ-clone/base-city-improvement-cathedral/Cathedral"));
 const Created_1 = __importDefault(require("@civ-clone/core-city/Rules/Created"));
@@ -206,6 +240,10 @@ const register = (game) => {
         const holder = owners.ownerOf(tile);
         return holder === null || holder === player;
     })), 
+    // A worker working of its own accord (a computer player's, or a player's on Automate) works only tiles its player
+    //  holds (civ-clone/plugin-culture#26), apart from roads and railroads, which it builds wherever connections need
+    //  them. A player's own orders are unrestricted.
+    new TerrainWorkSite_1.default('culture:unit/terrain-work-site/territory', new Effect_1.default((tile, player, job) => (0, TerrainWorkSite_1.isRouteJob)(job) || owners.ownerOf(tile) === player)), 
     // The Monument: any city can build it.
     ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), 
     // The Wonders of culture: what each costs. Each is offered once its player knows its advance (`requiresAdvance`),
