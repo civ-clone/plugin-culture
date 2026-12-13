@@ -22,8 +22,6 @@ export declare class CultureStoreRegistry extends EntityRegistry<CultureStore> {
   getByCity(city: City): CultureStore | null;
   /** The city's store, made the first time it is asked for, so a city from before has one too. */
   forCity(city: City): CultureStore;
-  register(...stores: CultureStore[]): void;
-  unregister(...stores: CultureStore[]): void;
 }
 /** Each city's culture, saved with the game. */
 export declare const cultureStores: import('@civ-clone/core-game/Extension').Extension<CultureStoreRegistry>;
