@@ -227,6 +227,20 @@ const checks = [
   ],
   ['the page is sent cities’ territory', ticked.territorySent, true],
   [
+    "the page is sent no territory on a tile the player hasn't seen, in every game played with it (plugin-culture#4)",
+    [ticked, ...others.map(([, result]) => result)]
+      .concat(together === null ? [] : [together])
+      .flatMap((result) => result.territorySentUnseen),
+    [],
+  ],
+  [
+    "the page is sent each rival city's territory on every tile the player has seen of it, in every game played with it (plugin-culture#4)",
+    [ticked, ...others.map(([, result]) => result)]
+      .concat(together === null ? [] : [together])
+      .flatMap((result) => result.territoryUnsent),
+    [],
+  ],
+  [
     'its territory, culture and tiles bought with gold are saved',
     ticked.saved.sort(),
     [

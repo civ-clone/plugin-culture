@@ -157,6 +157,33 @@ const registry = (name: string): any[] => {
 
 let onLoaded: (() => void) | null = null;
 
+// The tiles of territory the page was sent, in any city, that the player it's for hadn't seen when it was sent
+//  (plugin-culture#4): a rival's territory goes only on the tiles the player has seen, and their own are all on their
+//  map. Noted as each payload is sent, as what the player has seen grows.
+const unseenTerritory = new Set<string>(),
+  noteUnseenTerritory = (data: unknown): void => {
+    const text = JSON.stringify(data);
+
+    if (!text.includes('"territory":[{')) {
+      return;
+    }
+
+    const human = defaultGame.players.entries()[0],
+      playerWorld = defaultGame.playerWorlds
+        .entries()
+        .find((candidate: any) => candidate.player() === human),
+      map = defaultGame.cities.entries()[0]?.tile().map();
+
+    if (playerWorld === undefined || map === undefined) {
+      return;
+    }
+
+    [...text.matchAll(/"territory":(\[[^\]]*\])/g)]
+      .flatMap(([, list]) => JSON.parse(list) as { x: number; y: number }[])
+      .filter(({ x, y }) => !playerWorld.includes(map.get(x, y)))
+      .forEach(({ x, y }) => unseenTerritory.add(`${x},${y}`));
+  };
+
 const receivers = new Map<string, (data: any, meta?: any) => void>(),
   sent: { channel: string; data: any }[] = [],
   replies: { channel: string; data: any; id: number }[] = [],
@@ -183,6 +210,10 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
         channel === 'notification'
       ) {
         sent.push({ channel, data });
+      }
+
+      if (channel === 'gameData' || channel === 'gameDataPatch') {
+        noteUnseenTerritory(data);
       }
 
       if (
@@ -588,6 +619,58 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
         (channel === 'gameData' || channel === 'gameDataPatch') &&
         JSON.stringify(data).includes('"territory":[{')
     ),
+  territorySentUnseen = (): string[] => [...unseenTerritory],
+  // The tiles of each rival city's territory, as the player last saw the city, that they have seen but the page doesn't
+  //  have by the end (plugin-culture#4): what they come to see of it is sent as they see it, not once the city is next
+  //  sent. From what the page was sent, rebuilt as the page rebuilds it.
+  territoryUnsent = (): string[] => {
+    const human = defaultGame.players.entries()[0],
+      playerWorld = defaultGame.playerWorlds
+        .entries()
+        .find((candidate: any) => candidate.player() === human),
+      last = sent.map(({ channel }) => channel).lastIndexOf('gameData');
+
+    if (playerWorld === undefined || last === -1) {
+      return [];
+    }
+
+    const objectMap = structuredClone(sent[last]!.data),
+      { knownUnknownCity } =
+        require('web-renderer/packages/worker-client/Client/standIns') as typeof import('web-renderer/packages/worker-client/Client/standIns');
+
+    sent
+      .slice(last + 1)
+      .filter(({ channel }) => channel === 'gameDataPatch')
+      .forEach(({ data }) =>
+        applyDataPatches(objectMap, data, { changed: () => {} })
+      );
+
+    return defaultGame.cities
+      .entries()
+      .filter((city) => city.player() !== human)
+      .flatMap((city) => {
+        const standIn = knownUnknownCity(city) as any,
+          onPage = objectMap.objects?.[standIn?.id()];
+
+        if (standIn === undefined || onPage === undefined) {
+          return [];
+        }
+
+        const map = city.tile().map(),
+          had = new Set(
+            ((onPage.territory ?? []) as { x: number; y: number }[]).map(
+              ({ x, y }) => `${x},${y}`
+            )
+          );
+
+        return ((standIn.territory?.() ?? []) as { x: number; y: number }[])
+          .filter(
+            ({ x, y }) =>
+              playerWorld.includes(map.get(x, y)) && !had.has(`${x},${y}`)
+          )
+          .map(({ x, y }) => `${cityName(city)} ${x},${y}`);
+      });
+  },
   report = (what: object): void => {
     process.stdout.write(`\n${JSON.stringify(what)}\n`);
     process.exit(0);
@@ -1265,6 +1348,8 @@ new Game(
       present: present(),
       culture: played,
       territorySent: territorySent(),
+      territorySentUnseen: territorySentUnseen(),
+      territoryUnsent: territoryUnsent(),
       turnsPlayed: turns,
       players: defaultGame.players
         .entries()
