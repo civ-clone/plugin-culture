@@ -1,47 +1,45 @@
-import { TOptions, t } from 'i18next';
+import { t } from 'i18next';
 
-/** What the row reads of the city that holds a square, as the page has it (`City` in `@civ-clone/ui-protocol/types`). */
-export type HeldBy = {
-  id: string;
-  name: string;
-  originalPlayer: { civilization: { _: string } };
-  player: { civilization?: { leader?: { _: string } | null } | null };
+/** A square, and what the map can say of it, as `squareTooltipRows` gives them (`@civ-clone/ui-hud`). */
+type HeldSquare = { city: { id: string } | null };
+type HeldContext<City> = { holder(): City | null };
+
+/** How the renderer names a city's player and the city: the talks' `playerName`, the map's `cityNameText`. */
+export type Namers<City> = {
+  player: (city: City) => string;
+  city: (city: City) => string;
 };
-
-// The tooltip sets these as text, so i18next's HTML escaping would show a name with `&` or `'` in it escaped.
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 /**
- * The tooltip row over a square another city's borders take in (web-renderer#1992): "Held by: Caesar (Rome)", its
- *  player's leader as the talks name them, and the city as the map names it. None over a square no one holds, nor over
- *  the city's own, whose tooltip already names it.
+ * The tooltip rows over a square another city's borders take in (web-renderer#1992), as `squareTooltipRows` asks for
+ *  them: "Held by: King Caesar (Rome)", its player as the talks name them and the city as the map names it. None over
+ *  a square no one holds, nor over the city's own, whose tooltip already names it. The map asks only about squares the
+ *  player has seen.
  */
-export const heldByRows = (
-  city: HeldBy | null,
-  tileCity: { id: string } | null
-): [string, string][] => {
-  if (city === null || tileCity?.id === city.id) {
-    return [];
-  }
+export const heldByRows =
+  <City extends { id: string }>(name: Namers<City>) =>
+  (
+    tile: HeldSquare,
+    playerId: string | null,
+    context: HeldContext<City>
+  ): [string, string][] => {
+    const city = context.holder();
 
-  const leader = city.player.civilization?.leader?._;
+    if (city === null || tile.city?.id === city.id) {
+      return [];
+    }
 
-  return [
-    [
-      text('SquareTooltip.held-by'),
-      text('SquareTooltip.held-by-city', {
-        leader:
-          leader === undefined
-            ? text('Generic.unknown-civilization-start')
-            : text('Generic.leader-name', { leader, player: city.player }),
-        city: text('Generic.city-name', {
-          civilization: city.originalPlayer.civilization._,
-          name: city.name,
+    // Set as text, so i18next's HTML escaping would show a name with `&` or `'` in it escaped.
+    return [
+      [
+        t('SquareTooltip.held-by'),
+        t('SquareTooltip.held-by-city', {
+          leader: name.player(city),
+          city: name.city(city),
+          interpolation: { escapeValue: false },
         }),
-      }),
-    ],
-  ];
-};
+      ],
+    ];
+  };
 
 export default heldByRows;

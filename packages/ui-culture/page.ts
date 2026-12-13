@@ -9,7 +9,10 @@ import hilltopStatue from './art/wonders/hilltopstatue.png';
 import marbleTemple from './art/wonders/marbletemple.png';
 import drawCulture, { CULTURE_DRAWING_VERSION } from './drawCulture';
 import { landmarkLooks } from '@civ-clone/ui-map/lib/landmarkLooks';
+import { City } from '@civ-clone/ui-protocol/types';
+import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import heldByRows from './heldBy';
+import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
@@ -38,7 +41,10 @@ export default (scope: GameScope): void => {
   scope.register(citySections, 'culture', cityCultureSection);
   scope.register(squareTooltipRows, 'culture', {
     order: 10,
-    rows: (tile, playerId, context) => heldByRows(context.holder(), tile.city),
+    rows: heldByRows<City>({
+      player: (city) => playerName(city.player),
+      city: cityNameText,
+    }),
   });
   scope.register(landmarkLooks, 'Monument', { like: 'Temple', scale: 0.5 });
   scope.register(pluginArt, 'culture-icons', {
