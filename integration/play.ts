@@ -22,6 +22,8 @@ import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { instance as rng } from '@civ-clone/core-random';
 import { MAXIMUM_DISTANCE } from '@civ-clone/culture/numbers';
 import purchaseLog, { logPurchases } from '@civ-clone/culture/lib/purchaseLog';
+import IncrementalReconstituter from 'web-renderer/packages/client/lib/IncrementalReconstituter';
+import applyDataPatches from 'web-renderer/packages/client/lib/applyDataPatches';
 
 const [scenario, file] = process.argv.slice(2) as [string, string],
   TURNS = Number(process.env.CULTURE_TURNS ?? 100),
@@ -436,17 +438,16 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
           spent: log.reduce((sum, { spent }) => sum + spent, 0),
         };
       })(),
-      // The tiles round each city the page says it can't work (civ-clone/web-renderer#1976), its data as the worker
-      //  sends it, against Culture's own rule for which tiles a city works: how many it says, how many of those a
-      //  rival's city holds, and each it gets wrong either way. A tile for sale isn't one: it's marked with its price.
+      // The tiles round each of the player's cities the page says it can't work (civ-clone/web-renderer#1976), from
+      //  what the page was sent, rebuilt as the page rebuilds it (rivals' borders as the player last saw them), against
+      //  Culture's own rule for which tiles a city works: how many it says, how many of those a rival's city holds now,
+      //  and each it gets wrong either way.
       unworkable: (() => {
         if (stores.length === 0) {
-          return { listed: 0, rivals: 0, wrong: [] as string[] };
+          return { cities: 0, listed: 0, rivals: 0, wrong: [] as string[] };
         }
 
-        const { cityCulture } =
-            require('@civ-clone/culture/registerAdditionalData') as typeof import('@civ-clone/culture/registerAdditionalData'),
-          { unusableTiles } =
+        const { unusableTiles } =
             require('@civ-clone/ui-culture/unusable') as typeof import('@civ-clone/ui-culture/unusable'),
           territoryRule = defaultGame.rules
             .entries()
@@ -454,58 +455,44 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
               (rule: any) =>
                 rule.id() === 'culture:city/can-be-worked/territory'
             ) as any,
-          living = defaultGame.cities
-            .entries()
-            .filter((city: any) => !city.destroyed()),
-          heldBy = (city: any) =>
-            owners
-              .filter((owner) => owner.city() === city)
-              .map((owner) => ({ x: owner.tile().x(), y: owner.tile().y() })),
+          last = sent.map(({ channel }) => channel).lastIndexOf('gameData'),
+          objectMap = last === -1 ? null : structuredClone(sent[last]!.data),
           wrong: string[] = [];
         let listed = 0,
           rivals = 0;
 
-        living.forEach((city: any) => {
-          const culture = cityCulture(city, defaultGame),
-            page = {
-              id: String(city.id()),
-              name: city.name(),
-              tile: { id: String(city.tile().id()) },
-              tiles: city
-                .tiles()
-                .entries()
-                .map((tile: any) => ({
-                  id: String(tile.id()),
-                  x: tile.x(),
-                  y: tile.y(),
-                })),
-              territory: heldBy(city),
-              culture,
-              player: {
-                id: String(city.player().id()),
-                world: {
-                  tiles: living
-                    .filter((other: any) => other !== city)
-                    .map((other: any) => ({
-                      x: other.tile().x(),
-                      y: other.tile().y(),
-                      city: {
-                        id: String(other.id()),
-                        name: other.name(),
-                        player: { id: String(other.player().id()) },
-                        territory: heldBy(other),
-                      },
-                    })),
-                },
-              },
-            },
-            said = unusableTiles(page as never),
-            saidKeys = new Set(said.map(({ x, y }) => `${x},${y}`)),
-            forSale = new Set(culture.purchases.map(({ x, y }) => `${x},${y}`));
+        if (objectMap === null) {
+          return { cities: 0, listed, rivals, wrong: ['no game data sent'] };
+        }
+
+        sent
+          .slice(last + 1)
+          .filter(({ channel }) => channel === 'gameDataPatch')
+          .forEach(({ data }) =>
+            applyDataPatches(objectMap, data, { changed: () => {} })
+          );
+
+        const page = new IncrementalReconstituter().rebuild(
+            objectMap,
+            null
+          ) as any,
+          pageCities: any[] = page.player?.cities ?? [];
+
+        pageCities.forEach((pageCity) => {
+          const city = defaultGame.cities
+              .entries()
+              .find((candidate: any) => String(candidate.id()) === pageCity.id),
+            said = unusableTiles(pageCity),
+            saidKeys = new Set(said.map(({ x, y }) => `${x},${y}`));
+
+          if (city === undefined) {
+            wrong.push(`${pageCity.name} not in the game`);
+
+            return;
+          }
 
           listed += said.length;
-          // Those a rival's city holds, from the game's own record rather than the words (the translations aren't
-          //  loaded here).
+          // Those a rival's city holds now, from the game's own record.
           rivals += said.filter(({ x, y }) =>
             owners.some(
               (owner) =>
@@ -519,9 +506,7 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
             .entries()
             .forEach((tile: any) => {
               const key = where(tile),
-                cannot =
-                  territoryRule.process(tile, city) === false &&
-                  !forSale.has(key);
+                cannot = territoryRule.process(tile, city) === false;
 
               if (cannot !== saidKeys.has(key)) {
                 wrong.push(
@@ -531,7 +516,7 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
             });
         });
 
-        return { listed, rivals, wrong };
+        return { cities: pageCities.length, listed, rivals, wrong };
       })(),
       // Whether each registry's lookups agree with its entries: after a load, the lookups are rebuilt as each is
       //  registered again.

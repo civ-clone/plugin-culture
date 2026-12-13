@@ -20,8 +20,9 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   happiness or a strategic resource's units, without changing how the tile is chosen.
 - A tile beside a city's borders, up to three tiles away, can be bought with gold from the city screen: choose it on
   the city's map, which shows every tile the city could come to hold and marks each it could buy with its price, and
-  say yes. A tile round the city that it can't work, as neither your borders hold it nor it can be bought, is shaded
-  as the tiles beyond are, and says why: held by a rival's city, or outside its borders.
+  say yes. A tile round the city that your borders don't hold says it can't be worked, and why: held by a rival's
+  city, or outside the city's borders. It's shaded as the tiles beyond are, or, where it's for sale, as the other
+  tiles marked with their price.
   The price is Civilization V's (`CvPlayer::GetBuyPlotCost`, `CvCity::GetBuyPlotCost`): 50, 5 more for each tile the
   player has bought, a third more for each tile further than the nearest the city could buy (less for a resource:
   any feature but a river, unless a rule set's `TileResource` rule says otherwise, as one would for Civ1's grassland

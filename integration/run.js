@@ -413,10 +413,11 @@ if (together !== null && withOthers.includes('religion')) {
   ]);
 }
 
-// The tiles round each city the page says it can't work (civ-clone/web-renderer#1976), against Culture's rule, in
-//  every game with Culture.
+// The tiles round each of the player's cities the page says it can't work (civ-clone/web-renderer#1976), from what the
+//  page was sent, against Culture's rule, in every game with Culture.
 const unworkable = games.map(
-  (result) => result.unworkable ?? { listed: 0, rivals: 0, wrong: [] }
+  (result) =>
+    result.unworkable ?? { cities: 0, listed: 0, rivals: 0, wrong: [] }
 );
 
 checks.push([
@@ -514,7 +515,10 @@ process.stdout.write(
 );
 process.stdout.write(
   `\nTiles round a city it can't work, by game: ${unworkable
-    .map(({ listed, rivals }) => `${listed} (${rivals} a rival's)`)
+    .map(
+      ({ cities, listed, rivals }) =>
+        `${listed} round ${cities} cities (${rivals} a rival's)`
+    )
     .join(', ')}\n`
 );
 process.stdout.write(
