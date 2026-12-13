@@ -49,6 +49,18 @@ engine.on('turn:start', (): void => {
   turns++;
 });
 
+// The huts cities' borders took in, by what each gave (plugin-culture#10).
+const hutsClaimed: Record<string, number> = {};
+
+engine.on(
+  'culture:hut-claimed',
+  (goodyHut: unknown, city: unknown, action: object | null): void => {
+    const name = action?.constructor.name ?? 'Nothing';
+
+    hutsClaimed[name] = (hutsClaimed[name] ?? 0) + 1;
+  }
+);
+
 const SEATS = [
   { kind: 'human' },
   { kind: 'computer' },
@@ -249,6 +261,13 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
           (owner === undefined || owner.player() !== workedTile.city().player())
         );
       }).length,
+      // The huts cities' borders took in, by outcome, and those still standing on a tile someone holds.
+      hutsClaimed: { ...hutsClaimed },
+      hutsInBorders: defaultGame.goodyHuts
+        .entries()
+        .filter((goodyHut) =>
+          owners.some((owner) => owner.tile() === goodyHut.tile())
+        ).length,
       monuments: defaultGame.cityImprovements
         .entries()
         .filter(

@@ -10,6 +10,11 @@ import {
   tileCost,
 } from './numbers';
 import { found, nextTile } from './lib/borders';
+import { opening, openHuts, outcomes } from './lib/huts';
+import ActionPerformed from '@civ-clone/core-goody-hut/Rules/ActionPerformed';
+import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
+import GoodyHutAction from '@civ-clone/core-goody-hut/Action';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import BuildMonument from './Strategies/BuildMonument';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
@@ -27,7 +32,7 @@ import Culture from '@civ-clone/base-yield-culture/Culture';
 import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
-import { High } from '@civ-clone/core-rule/Priorities';
+import { High, Low } from '@civ-clone/core-rule/Priorities';
 import Monument from '@civ-clone/base-city-improvement-monument/Monument';
 import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import Player from '@civ-clone/core-player/Player';
@@ -102,7 +107,7 @@ export const register = (game: Game): void => {
     //  made before Culture was ticked would be, if a set could add it.
     ensureFounded = (city: City): void => {
       if (owners.tilesOf(city).length === 0) {
-        found(game, city);
+        foundCity(city);
       }
     },
     // The city buys the next tile it would hold, if its culture covers it: one a turn, as in Civilization V.
@@ -122,6 +127,12 @@ export const register = (game: Game): void => {
 
       store.spend(cost);
       owners.claim(tile, city);
+      openHuts(game, city, [tile], isBarbarian);
+    },
+    // A city holds its first tiles, and opens any hut on them.
+    foundCity = (city: City): void => {
+      found(game, city);
+      openHuts(game, city, owners.tilesOf(city), isBarbarian);
     },
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
     canGrow = new Map<City, boolean>();
@@ -139,6 +150,14 @@ export const register = (game: Game): void => {
         found(game, city);
         releaseHeldTiles();
       })
+    ),
+    // And opens any hut on them: last, once the city is whole, as what tells its player of the hut sends the city.
+    new CityCreated(
+      'culture:city/created/huts',
+      new Low(),
+      new Effect((city: City): void =>
+        openHuts(game, city, owners.tilesOf(city), isBarbarian)
+      )
     ),
     // A city gone holds nothing.
     new CityDestroyed(
@@ -175,11 +194,28 @@ export const register = (game: Game): void => {
           .filter((city) => !city.destroyed())
           .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
+        // A hut still standing in this player's borders opens for them: one taken in before huts opened, in a save
+        //  from then.
+        game.goodyHuts.entries().forEach((goodyHut): void => {
+          const city = owners.cityOf(goodyHut.tile());
+
+          if (city !== null && city.player() === player) {
+            openHuts(game, city, [goodyHut.tile()], isBarbarian);
+          }
+        });
         // However a tile came to be held by another player, none of theirs stays worked by these cities.
         releaseHeldTiles();
         cities.forEach((city) =>
           canGrow.set(city, nextTile(game, city) !== null)
         );
+      })
+    ),
+    // A hut a city's borders take in opens for its player (plugin-culture#10): what it gave is kept, to be told.
+    new ActionPerformed(
+      'culture:goody-hut/action-performed/claimed',
+      new Criterion((goodyHut: GoodyHut): boolean => opening.has(goodyHut)),
+      new Effect((goodyHut: GoodyHut, action: GoodyHutAction): void => {
+        outcomes.set(goodyHut, action);
       })
     ),
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.

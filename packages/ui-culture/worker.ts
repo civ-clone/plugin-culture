@@ -1,13 +1,38 @@
+import City from '@civ-clone/core-city/City';
 import Culture from '@civ-clone/base-yield-culture/Culture';
+import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
+import Notification from '@civ-clone/ui-protocol/Notification';
 import Monument from '@civ-clone/base-city-improvement-monument/Monument';
 import { contribute } from '@civ-clone/ui-worker-client/contributions';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
+// How much a hut's outcome gave, for one that says (its gold, by `amount()`), as the renderer's own hut notice reads it.
+const amountOf = (action: object | null): { amount?: number } => {
+  const { amount } = (action ?? {}) as { amount?: unknown },
+    value: unknown = typeof amount === 'function' ? amount.call(action) : null;
+
+  return typeof value === 'number' ? { amount: value } : {};
+};
+
 // Culture's worker part, loaded in a game that has it:
 //  - another player's city shows its territory, as last seen, so its borders are drawn as the player's own are;
 //  - what a city has gathered towards its next tile is its player's own: a Diplomat investigating it isn't told;
-//  - Culture is a concept in the Civilopedia, linked to the Monument.
+//  - Culture is a concept in the Civilopedia, linked to the Monument;
+//  - a hut a city's borders take in is told to its player, with what it gave.
 contribute('@civ-clone/ui-culture', {
+  notifications: [
+    [
+      'culture:hut-claimed',
+      (ctx, goodyHut: GoodyHut, city: City, action: object | null) =>
+        ctx.view.owns(city.player())
+          ? new Notification(
+              `Culture.hut-claimed.${action?.constructor.name ?? 'Nothing'}`,
+              { city, ...amountOf(action) },
+              true
+            )
+          : null,
+    ],
+  ],
   foreign: {
     City: {
       territory: (city) => territoryOf(city),
