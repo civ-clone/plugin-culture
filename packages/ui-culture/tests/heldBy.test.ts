@@ -15,7 +15,10 @@ const rows = heldByRows<City>({
 
 describe('ui-culture: who holds a square, in its tooltip', (): void => {
   before(async (): Promise<void> => {
-    await i18next.init({ lng: 'en', defaultNS: 'default', ns: ['default'] });
+    // Once for every test file: a second init would drop the translations the first loaded.
+    if (!i18next.isInitialized) {
+      await i18next.init({ lng: 'en', defaultNS: 'default', ns: ['default'] });
+    }
     await import('../translations/en');
   });
 

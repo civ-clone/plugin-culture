@@ -1,6 +1,12 @@
 /// <reference path="./images.d.ts" />
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { buyTileAction, cultureReach } from './buyTiles';
+import {
+  cityMapExtents,
+  cityTileActions,
+} from '@civ-clone/ui-city/components/lib/cityMapTiles';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
+import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import cityCultureSection from './CityCulture';
 import culture from './art/culture.png';
 import grandGallery from './art/wonders/grandgallery.png';
@@ -28,6 +34,8 @@ import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
  *    drawn in code, as the map's own yields are (`drawCulture.ts`).
  *  - the tooltip over a square another city's borders take in says who holds it (`heldBy.ts`), for squares the player
  *    has seen, as the map asks only of those.
+ *  - the city screen's map shows every tile the city could come to hold, and a click on one it could buy with gold
+ *    buys it once the player says so, as the Culture section's list does (`buyTiles.ts`).
  * The borders themselves are the map's own, drawn from each city's `territory`.
  * Everything is registered through `scope`, so it goes when the game is left.
  */
@@ -39,6 +47,10 @@ export default (scope: GameScope): void => {
     drawn: { version: CULTURE_DRAWING_VERSION, draw: drawCulture },
   });
   scope.register(citySections, 'culture', cityCultureSection);
+  scope.register(cityMapExtents, 'culture', cultureReach);
+  scope.register(cityTileActions, 'culture', buyTileAction);
+  // Buying a tile is offered on the city screen, not among the player's actions.
+  scope.register(playerActions, 'BuyTile', { panel: 'elsewhere' });
   scope.register(squareTooltipRows, 'culture', {
     order: 10,
     rows: heldByRows<City>({

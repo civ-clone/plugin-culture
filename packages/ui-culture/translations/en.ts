@@ -49,12 +49,30 @@ i18next.addResources('en', 'default', {
     'Culture'
   )}culture`,
   'City.culture.noTile': 'No tile left to grow into',
+  // Buying a tile with gold (civ-clone/web-renderer#1976): on the tile, in its tooltip, and as the city's list says.
+  'City.culture.buyTile': `Buy for {{cost, number}} ${yieldMark('Gold')}gold`,
+  'City.culture.shortOfGold': `you have {{gold, number}} ${yieldMark(
+    'Gold'
+  )}gold`,
+  'City.culture.buyTitle': `Buy a tile with ${yieldMark('Gold')}gold`,
+  'City.culture.buyBody': `Buy the {{- tile}} for {{cost, number}} ${yieldMark(
+    'Gold'
+  )}gold? You have {{gold, number}}. The city holds it at once.`,
+  // A tile in the list of those to buy, and in the question: told apart from others of its terrain by where it is.
+  'City.culture.tileName': '{{- terrain}} tile at {{x, number}}, {{y, number}}',
+  'City.culture.toBuy': 'Tiles to buy',
+  'City.culture.toBuyItem': `{{- tile}} for {{cost, number}} ${yieldMark(
+    'Gold'
+  )}gold`,
+  'City.culture.toBuyHint': 'Or click one on the map.',
   'Civilopedia.name.Culture': 'Culture',
   'Civilopedia.text.Culture': `A city holds its own tile and those beside it when it is founded, and its borders grow from there. A hut its borders take in opens for its player. A Monument, a Palace, a Temple, a Cathedral, a Colosseum, a Library, a University or a Courthouse produces ${yieldMark(
     'Culture'
   )}culture in its city each turn, and so does each Wonder. The Wonders of culture produce the most: the Marble Temple, the Grand Gallery, the Grand Museum and the Hilltop Statue, which also makes every tile its player buys with ${yieldMark(
     'Culture'
-  )}culture a third cheaper. Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: one it can work first, and the more the tile yields, the sooner. The first tile costs 15 ${yieldMark(
+  )}culture a third cheaper. Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: the one it would get most from working first, land before water, then the nearer. A tile beside its borders can be bought with ${yieldMark(
+    'Gold'
+  )}gold too, from the city screen: 50 for your first, 5 more for each after it, and more the further it is. The first tile costs 15 ${yieldMark(
     'Culture'
   )}culture, and each after it more. A tile another player holds can’t be worked by your cities, and theirs can’t work yours. A city that is taken takes its tiles with it. With Religion too, a religion’s holy city makes 1 ${yieldMark(
     'Culture'
@@ -62,6 +80,10 @@ i18next.addResources('en', 'default', {
 });
 
 i18next.addResources('en', 'notification', {
+  // A tile the player asked to buy that wasn't bought: its price had changed since they were shown it, or their gold.
+  'Culture.tile-not-bought.body':
+    "{{- city, cityName}} couldn't buy that tile: its price or your gold has changed since. The city's list has the prices as they are now.",
+  'Culture.tile-not-bought.title': 'Tile not bought',
   // A hut a city's borders took in, by what it gave: as the renderer's own hut notices, said of the city.
   'Culture.hut-claimed.Advance.body':
     'The borders of {{- city, cityName}} reach a hut: you have discovered scrolls of ancient wisdom...',

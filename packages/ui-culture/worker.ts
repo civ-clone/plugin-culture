@@ -1,3 +1,4 @@
+import BuyTile from '@civ-clone/culture/PlayerActions/BuyTile';
 import City from '@civ-clone/core-city/City';
 import Culture from '@civ-clone/base-yield-culture/Culture';
 import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
@@ -30,9 +31,63 @@ const amountOf = (action: object | null): { amount?: number } => {
 //  - another player's city shows its territory, as last seen, so its borders are drawn as the player's own are;
 //  - what a city has gathered towards its next tile is its player's own: a Diplomat investigating it isn't told;
 //  - Culture is a concept in the Civilopedia, linked to the Monument;
-//  - a hut a city's borders take in is told to its player, with what it gave.
+//  - a hut a city's borders take in is told to its player, with what it gave;
+//  - a player who buys a tile with gold from the city screen does, at the price they were shown, and the page is sent
+//    what changed; one that can't be bought is told, and the city's list sent again.
 contribute('@civ-clone/ui-culture', {
+  actionHandlers: [
+    [
+      BuyTile,
+      async (ctx, action, found: BuyTile): Promise<boolean> => {
+        const { x, y, cost } = action as {
+            x?: unknown;
+            y?: unknown;
+            cost?: unknown;
+          },
+          tile =
+            Number.isInteger(x) && Number.isInteger(y)
+              ? found
+                  .city()
+                  .tile()
+                  .map()
+                  .get(x as number, y as number)
+              : null;
+
+        if (
+          tile === null ||
+          typeof cost !== 'number' ||
+          !found.buy(tile, cost)
+        ) {
+          console.warn(
+            `tile not bought in ${String(action.id)}: ${String(x)},${String(
+              y
+            )} for ${String(cost)}`
+          );
+
+          // The city's purchases as they stand now, so the page doesn't keep one that has gone.
+          ctx.patches.cities();
+
+          return false;
+        }
+
+        // The player's gold, the tile, and their cities, whose borders and purchases changed.
+        ctx.patches.player();
+        ctx.patches.tile(tile);
+        ctx.patches.cities();
+
+        return false;
+      },
+    ],
+  ],
   notifications: [
+    // A purchase the player asked for that was refused: told, as the page's list is sent again.
+    [
+      'culture:tile-not-bought',
+      (ctx, city: City) =>
+        ctx.view.owns(city.player())
+          ? new Notification('Culture.tile-not-bought', { city }, true)
+          : null,
+    ],
     [
       'culture:hut-claimed',
       (ctx, goodyHut: GoodyHut, city: City, action: object | null) =>

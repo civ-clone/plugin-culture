@@ -9,6 +9,20 @@ export declare const LATER_TILE_EXPONENT = 1.1;
  *  where the city's land ends.
  */
 export declare const MAXIMUM_DISTANCE = 3;
+export declare const BASE_TILE_GOLD = 50;
+export declare const ADDITIONAL_TILE_GOLD = 5;
+export declare const TILE_GOLD_DISTANCE_MULTIPLIER = 100;
+export declare const TILE_GOLD_DISTANCE_DIVISOR = 3;
+export declare const RESOURCE_TILE_INFLUENCE = -100;
+export declare const TILE_GOLD_ROUNDING = 5;
+/**
+ * A computer player buys a tile now and then (`BuyTileStrategy`): only one worth at least `AI_BUY_TILE_VALUE` to the
+ *  city (`BorderTileValue`), and only while its gold is at least `AI_BUY_TILE_RESERVE` times the price, so it keeps at
+ *  least as much again, with a chance of `AI_BUY_TILE_CHANCE` a city a turn. The harness's judgement, modest on purpose.
+ */
+export declare const AI_BUY_TILE_VALUE = 3;
+export declare const AI_BUY_TILE_RESERVE = 2;
+export declare const AI_BUY_TILE_CHANCE = 0.25;
 /** The Monument: a city's first culture of its own. Civilization V's costs 40 and gives 2. */
 export declare const MONUMENT_COST = 30;
 export declare const MONUMENT_CULTURE = 2;

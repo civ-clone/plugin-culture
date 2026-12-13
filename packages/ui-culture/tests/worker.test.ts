@@ -1,0 +1,125 @@
+import './lib/renderer';
+import BuyTile from '@civ-clone/culture/PlayerActions/BuyTile';
+import { contributed } from './lib/contributions';
+import { expect } from 'chai';
+
+// Culture's worker part, as web-renderer's worker loads it.
+const handler = async () => {
+  await import('../worker');
+
+  const [, handle] = (
+    contributed.get('@civ-clone/ui-culture').actionHandlers as [
+      unknown,
+      (...args: unknown[]) => Promise<boolean>
+    ][]
+  ).find(([Action]) => Action === BuyTile)!;
+
+  return handle;
+};
+
+// A player's city offering to buy tiles, which buys one when `buys` says so, and what the page is sent.
+const setUp = (buys: boolean) => {
+  const tile = { x: 5, y: 7 },
+    bought: unknown[][] = [],
+    patched: unknown[][] = [],
+    found = {
+      city: () => ({
+        tile: () => ({
+          map: () => ({
+            get: (x: number, y: number) =>
+              x === tile.x && y === tile.y ? tile : null,
+          }),
+        }),
+      }),
+      buy: (...args: unknown[]) => {
+        bought.push(args);
+
+        return buys;
+      },
+    },
+    ctx = {
+      patches: {
+        player: () => patched.push(['player']),
+        tile: (patchedTile: unknown) => patched.push(['tile', patchedTile]),
+        cities: () => patched.push(['cities']),
+      },
+    };
+
+  return { tile, bought, patched, found, ctx };
+};
+
+describe("ui-culture: the worker's purchase of a tile", (): void => {
+  it('should buy the tile the page names, at the price it was shown, and send what changed', async (): Promise<void> => {
+    const handle = await handler(),
+      { tile, bought, patched, found, ctx } = setUp(true);
+
+    expect(
+      await handle(
+        ctx,
+        { name: 'BuyTile', id: 'City-1', x: 5, y: 7, cost: 50 },
+        found
+      )
+    ).to.equal(false);
+    expect(bought.length).to.equal(1);
+    expect(bought[0]![0] === tile && bought[0]![1] === 50).to.equal(true);
+    expect(patched.map(([what]) => what)).to.eql(['player', 'tile', 'cities']);
+    expect(patched[1]![1] === tile).to.equal(true);
+  });
+
+  it("should send the city's list again when the tile isn't bought", async (): Promise<void> => {
+    const handle = await handler(),
+      { bought, patched, found, ctx } = setUp(false);
+
+    await handle(
+      ctx,
+      { name: 'BuyTile', id: 'City-1', x: 5, y: 7, cost: 50 },
+      found
+    );
+
+    expect(bought.length).to.equal(1);
+    expect(patched).to.eql([['cities']]);
+  });
+
+  it('should buy nothing for a message without a tile or a price', async (): Promise<void> => {
+    const handle = await handler(),
+      { bought, patched, found, ctx } = setUp(true),
+      warn = console.warn;
+
+    console.warn = () => {};
+
+    try {
+      await handle(
+        ctx,
+        { name: 'BuyTile', id: 'City-1', x: '5', y: 7, cost: 50 },
+        found
+      );
+      await handle(ctx, { name: 'BuyTile', id: 'City-1', x: 5, y: 7 }, found);
+    } finally {
+      console.warn = warn;
+    }
+
+    expect(bought.length).to.equal(0);
+    expect(patched).to.eql([['cities'], ['cities']]);
+  });
+});
+
+describe("ui-culture: the notice of a tile that wasn't bought", (): void => {
+  it('should tell only the player whose city it was', async (): Promise<void> => {
+    await handler();
+
+    const [, notice] = (
+        contributed.get('@civ-clone/ui-culture').notifications as [
+          string,
+          (...args: unknown[]) => { key: string } | null
+        ][]
+      ).find(([event]) => event === 'culture:tile-not-bought')!,
+      player = {},
+      city = { player: () => player },
+      view = (owner: unknown) => ({
+        view: { owns: (candidate: unknown) => candidate === owner },
+      });
+
+    expect(notice(view(player), city)?.key).to.equal('Culture.tile-not-bought');
+    expect(notice(view({}), city)).to.equal(null);
+  });
+});

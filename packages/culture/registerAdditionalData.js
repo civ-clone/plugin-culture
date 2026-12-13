@@ -11,6 +11,8 @@ const CultureStore_1 = require("@civ-clone/base-yield-culture/CultureStore");
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const registerRules_1 = require("./registerRules");
 const cost_1 = require("./lib/cost");
+const numbers_1 = require("./numbers");
+const purchases_1 = require("./lib/purchases");
 /** A city's culture, as a client shows it. */
 const cityCulture = (city, game = defaultGame_1.defaultGame) => {
     var _a, _b;
@@ -20,6 +22,17 @@ const cityCulture = (city, game = defaultGame_1.defaultGame) => {
         cost: (0, cost_1.nextTileCost)(game, city),
         // Before its first turn, a city has room: it has just been founded.
         canGrow: (_b = (0, registerRules_1.canGrow)(city, game)) !== null && _b !== void 0 ? _b : true,
+        purchases: (0, purchases_1.seenPurchases)(game, city).map(({ tile, cost }) => ({
+            x: tile.x(),
+            y: tile.y(),
+            cost,
+        })),
+        reach: city
+            .tile()
+            .getSurroundingArea(numbers_1.MAXIMUM_DISTANCE)
+            .entries()
+            .filter((tile) => city.tile().distanceFrom(tile) <= numbers_1.MAXIMUM_DISTANCE)
+            .map((tile) => ({ x: tile.x(), y: tile.y() })),
     };
 };
 exports.cityCulture = cityCulture;
