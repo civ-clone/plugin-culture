@@ -10,6 +10,17 @@ export type CityCulture = {
   cost: number;
   /** Whether it has a tile left to grow into, as of the start of its player's turn. */
   canGrow: boolean;
+  /** The tiles it could buy with gold, the best first, each at its price. */
+  purchases: {
+    x: number;
+    y: number;
+    cost: number;
+  }[];
+  /** Every tile it could come to hold, as far as `MAXIMUM_DISTANCE`: what the city screen's map shows round it. */
+  reach: {
+    x: number;
+    y: number;
+  }[];
 };
 /** A city's culture, as a client shows it. */
 export declare const cityCulture: (city: City, game?: Game) => CityCulture;

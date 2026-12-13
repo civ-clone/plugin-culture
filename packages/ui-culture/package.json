@@ -32,6 +32,7 @@
     "@civ-clone/ui-assets": "*",
     "@civ-clone/ui-city": "*",
     "@civ-clone/ui-client": "*",
+    "@civ-clone/ui-component-window": "*",
     "@civ-clone/ui-hud": "*",
     "@civ-clone/ui-map": "*",
     "@civ-clone/ui-platform": "*",

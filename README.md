@@ -18,6 +18,12 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   `BorderTileValue` rules (`@civ-clone/culture/Rules/BorderTileValue`, `[City, Tile] => number`): the add-on gives the
   yield, and a rule set can add what else a tile would bring its civilization in the same units, such as a luxury's
   happiness or a strategic resource's units, without changing how the tile is chosen.
+- A tile beside a city's borders, up to three tiles away, can be bought with gold from the city screen: click it on
+  the city's map, which shows every tile the city could come to hold, or in the Culture section's list, and say yes.
+  The price is Civilization V's (`CvPlayer::GetBuyPlotCost`, `CvCity::GetBuyPlotCost`): 50, 5 more for each tile the
+  player has bought, a third more for each tile further than the nearest the city could buy (less for a resource),
+  rounded down to 5. The Hilltop Statue's third off is culture's alone, as Cristo Redentor's is. Computer players buy
+  one now and then: a tile worth 3 or more to the city, or with a resource, while they'd keep twice its price.
 - A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
 - Workers working of their own accord, the computer players' and a player's own on Automate, only irrigate, mine,
   clear, plant or clean up pollution on tiles their player holds. Roads and railroads they build wherever connections
@@ -55,12 +61,6 @@ Territory itself, which city and so which player holds each tile, is the engine'
 | `@civ-clone/culture`                        | The add-on: what makes culture, how borders grow, and the computer players' AI. |
 | `@civ-clone/ui-culture`                     | What the renderer shows of it.                                                  |
 | `@civ-clone/culture-religion`               | Culture and Religion together, in any game with both ticked.                    |
-
-## Not yet
-
-These are planned in civ-clone/web-renderer#1977:
-
-- Buying tiles with gold, and the city screen's ring of tiles to choose from (#1976).
 
 ## Playing it in web-renderer
 

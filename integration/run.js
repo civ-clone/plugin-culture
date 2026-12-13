@@ -224,9 +224,13 @@ const checks = [
   ],
   ['the page is sent cities’ territory', ticked.territorySent, true],
   [
-    'its territory and culture are saved',
+    'its territory, culture and tiles bought with gold are saved',
     ticked.saved.sort(),
-    ['base-yield-culture:stores', 'core-territory:owners'],
+    [
+      'base-yield-culture:stores',
+      'core-territory:owners',
+      'culture:tiles-bought',
+    ],
   ],
   [
     'a save loads with its territory and culture as they were, and plays on',
@@ -336,6 +340,32 @@ checks.push([
     automated.reduce((sum, work) => sum + work.inside, 0) > 0,
   ],
   [0, true],
+]);
+
+// Tiles bought with gold (civ-clone/web-renderer#1976), in every game played with it ticked: the computer players buy
+//  some, none further than a tile can be held, each for its price, and no computer player's purchase fails.
+const goldPurchases = [
+  culture,
+  loaded.later,
+  ...others.map(([, result]) => result.culture),
+]
+  .concat(together === null ? [] : [together.culture])
+  .map(
+    (result) =>
+      result.goldPurchases ?? { bought: 0, beyond: 0, mispriced: 0, spent: 0 }
+  );
+
+checks.push([
+  'computer players buy tiles with gold, none beyond reach, each for its price, and none fails',
+  [
+    goldPurchases.some(({ bought }) => bought > 0),
+    goldPurchases.reduce((sum, { beyond }) => sum + beyond, 0),
+    goldPurchases.reduce((sum, { mispriced }) => sum + mispriced, 0),
+    [...ticked.aiFailures, ...loaded.aiFailures].filter((failure) =>
+      /BuyTile|BeforeTurn/.test(failure)
+    ),
+  ],
+  [true, 0, 0, []],
 ]);
 
 checks.push([
@@ -459,6 +489,13 @@ process.stdout.write(
 );
 process.stdout.write(
   `\nBorders: ${ticked.borders.walkedOut} moves out of a partner's land; ${ticked.borders.inPartnersLand} fighting units left standing in one at the end\n`
+);
+process.stdout.write(
+  `\nTiles bought with gold, by game: ${goldPurchases
+    .map(({ bought, spent }) => `${bought} for ${spent} gold`)
+    .join(', ')}; computer players' failures: ${
+    ticked.aiFailures.length + loaded.aiFailures.length
+  }\n`
 );
 process.stdout.write(
   `\nWithout Culture: ${spread.without.cities} cities, total size ${spread.without.size}, largest ${spread.without.largest}, ${spread.without.settlers} Settlers left; with it: ${spread.with.cities} cities, total size ${spread.with.size}, largest ${spread.with.largest}, ${spread.with.settlers} Settlers left\n`

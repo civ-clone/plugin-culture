@@ -20,6 +20,8 @@ import pluginSets from 'web-renderer/src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { instance as rng } from '@civ-clone/core-random';
+import { MAXIMUM_DISTANCE } from '@civ-clone/culture/numbers';
+import purchaseLog from '@civ-clone/culture/lib/purchaseLog';
 
 const [scenario, file] = process.argv.slice(2) as [string, string],
   TURNS = Number(process.env.CULTURE_TURNS ?? 100),
@@ -395,6 +397,21 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       // Cities that have bought a tile with culture.
       grown: stores.filter((store) => store.spentOn() > 0).length,
       tilesBought: stores.reduce((sum, store) => sum + store.spentOn(), 0),
+      // Tiles bought with gold (civ-clone/web-renderer#1976): how many, how many further from their city than a tile
+      //  can be held, how many whose gold spent wasn't their price, and the gold spent in all.
+      goldPurchases: (() => {
+        const log = purchaseLog(defaultGame);
+
+        return {
+          bought: log.length,
+          beyond: log.filter(
+            ({ city, tile }) =>
+              city.tile().distanceFrom(tile) > MAXIMUM_DISTANCE
+          ).length,
+          mispriced: log.filter(({ cost, spent }) => cost !== spent).length,
+          spent: log.reduce((sum, { spent }) => sum + spent, 0),
+        };
+      })(),
       // Whether each registry's lookups agree with its entries: after a load, the lookups are rebuilt as each is
       //  registered again.
       lookupsAgree: (() => {

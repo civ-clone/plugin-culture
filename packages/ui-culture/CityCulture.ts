@@ -1,4 +1,5 @@
 import { CitySection } from '@civ-clone/ui-city/components/lib/citySections';
+import { confirmPurchase, goldOf, purchasesOf, squareName } from './buyTiles';
 import { t } from 'i18next';
 
 // As `@civ-clone/culture` sends it with each of the player's cities (`culture`).
@@ -21,13 +22,14 @@ const cultureOf = (city: object): CityCulture | null => {
 
 /**
  * The city screen's Culture section: how many tiles the city holds, and how much of its next tile's culture it has
- *  gathered, or that it has no tile left to grow into.
+ *  gathered, or that it has no tile left to grow into; then the tiles it could buy with gold, the best first, each a
+ *  button that asks and buys it (civ-clone/web-renderer#1976), as a click on it on the map does.
  */
 export const cityCultureSection: CitySection = {
   column: 'yields',
   order: 72,
   title: () => t('City.culture.title'),
-  render: (city) => {
+  render: (city, context) => {
     const culture = cultureOf(city);
 
     // Nothing sent: a game without Culture.
@@ -53,6 +55,53 @@ export const cityCultureSection: CitySection = {
           });
 
     section.append(held, next);
+
+    const purchases = purchasesOf(city);
+
+    if (purchases.length > 0) {
+      const heading = document.createElement('p'),
+        list = document.createElement('ul'),
+        gold = goldOf(city),
+        tiles = new Map(
+          (city.player.world.tiles ?? []).map((tile) => [
+            `${tile.x},${tile.y}`,
+            tile,
+          ])
+        );
+
+      heading.textContent = t('City.culture.toBuy');
+      list.className = 'city-culture-buy';
+
+      purchases.forEach((purchase) => {
+        const item = document.createElement('li'),
+          tile = tiles.get(`${purchase.x},${purchase.y}`),
+          square = tile === undefined ? '' : squareName(tile),
+          words = t('City.culture.toBuyItem', {
+            square,
+            cost: purchase.cost,
+            interpolation: { escapeValue: false },
+          });
+
+        if (context.readOnly) {
+          item.textContent = words;
+        } else {
+          const buy = document.createElement('button');
+
+          buy.type = 'button';
+          buy.className = 'btn-secondary';
+          buy.textContent = words;
+          buy.disabled = gold < purchase.cost;
+          buy.addEventListener('click', () =>
+            confirmPurchase(city, purchase, context, square)
+          );
+          item.append(buy);
+        }
+
+        list.append(item);
+      });
+
+      section.append(heading, list);
+    }
 
     return section;
   },

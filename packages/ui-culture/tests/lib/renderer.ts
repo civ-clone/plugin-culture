@@ -4,6 +4,10 @@ import Module from 'module';
 
 const stood = new Map<string, string>([
     ['@civ-clone/ui-protocol/yieldMark', require.resolve('./yieldMark')],
+    [
+      '@civ-clone/ui-component-window/ConfirmationWindow',
+      require.resolve('./ConfirmationWindow'),
+    ],
   ]),
   resolve = (Module as any)._resolveFilename;
 

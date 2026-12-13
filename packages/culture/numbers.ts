@@ -22,6 +22,33 @@ export const MAXIMUM_DISTANCE = 3;
  *  tile it couldn't work, and whatever a rule set adds), then land before water, then the nearer, then by where it is (`byValue` in `lib/borders.ts`).
  */
 
+/*
+ * Buying a tile with gold, as Civilization V's `CvPlayer::GetBuyPlotCost` and `CvCity::GetBuyPlotCost` have it (Firaxis's
+ *  DLL source, CvGameCoreDLL_Expansion2, as released in 2014), at standard speed: `PLOT_BASE_COST`, and
+ *  `PLOT_ADDITIONAL_COST_PER_PLOT` more for each tile the player has bought; times `100 + distance × 100 / 3`
+ *  (`PLOT_INFLUENCE_BASE_MULTIPLIER`, `PLOT_INFLUENCE_DISTANCE_MULTIPLIER`, `PLOT_INFLUENCE_DISTANCE_DIVISOR`) where
+ *  distance is how much further the tile is than the nearest the city could buy, less `PLOT_BUY_RESOURCE_COST` for a
+ *  resource, only where that's over 100; rounded down to `PLOT_COST_APPEARANCE_DIVISOR`. A tile can be bought up to
+ *  `MAXIMUM_BUY_PLOT_DISTANCE`, 3, which is `MAXIMUM_DISTANCE` here. Gold is Civ5's as it is, not scaled to the sets'
+ *  shields. The Hilltop Statue's discount is on
+ *  tiles bought with culture only, as Cristo Redentor's is on policies, not on gold.
+ */
+export const BASE_TILE_GOLD = 50;
+export const ADDITIONAL_TILE_GOLD = 5;
+export const TILE_GOLD_DISTANCE_MULTIPLIER = 100;
+export const TILE_GOLD_DISTANCE_DIVISOR = 3;
+export const RESOURCE_TILE_INFLUENCE = -100;
+export const TILE_GOLD_ROUNDING = 5;
+
+/**
+ * A computer player buys a tile now and then (`BuyTile` strategy): only one worth at least `AI_BUY_TILE_VALUE` to the
+ *  city, or with a resource, and only while it would keep `AI_BUY_TILE_RESERVE` times the price in its treasury, with
+ *  a chance of `AI_BUY_TILE_CHANCE` a city a turn. The harness's judgement, modest on purpose.
+ */
+export const AI_BUY_TILE_VALUE = 3;
+export const AI_BUY_TILE_RESERVE = 2;
+export const AI_BUY_TILE_CHANCE = 0.25;
+
 /** The Monument: a city's first culture of its own. Civilization V's costs 40 and gives 2. */
 export const MONUMENT_COST = 30;
 export const MONUMENT_CULTURE = 2;
