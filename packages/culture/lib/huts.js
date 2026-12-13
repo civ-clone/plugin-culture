@@ -24,8 +24,8 @@ const remove = (game, goodyHut) => {
 };
 /**
  * Each hut on `tiles` opens for `city`'s player, with whatever outcome the game's own rules give a unit of theirs that
- *  entered it, and the engine's listeners are told (`culture:hut-claimed`): a city's borders take in a hut as Settlers
- *  stopping by it would. The hut goes whatever its outcome. A barbarian city's borders scatter it, as a barbarian unit
+ *  entered it, and the engine's listeners are told (`culture:hut-claimed`, with the hut, the city, the outcome and the
+ *  units standing on it as it opened): a city's borders take in a hut as Settlers stopping by it would. The hut goes whatever its outcome. A barbarian city's borders scatter it, as a barbarian unit
  *  does.
  */
 const openHuts = (game, city, tiles, scatters) => tiles.forEach((tile) => {
@@ -45,6 +45,9 @@ const openHuts = (game, city, tiles, scatters) => tiles.forEach((tile) => {
         .some((unit) => unit.player() !== city.player())) {
         return;
     }
+    // The units on it as it opens, before an outcome puts any there: those the renderer's own notice of the outcome
+    //  is told to (plugin-culture#16).
+    const present = game.units.getByTile(tile);
     exports.opening.add(goodyHut);
     try {
         goodyHut.process((0, exports.borderVisitor)(city.player(), tile));
@@ -56,7 +59,7 @@ const openHuts = (game, city, tiles, scatters) => tiles.forEach((tile) => {
     if (game.goodyHuts.getByTile(tile) === goodyHut) {
         remove(game, goodyHut);
     }
-    game.engine.emit('culture:hut-claimed', goodyHut, city, (_a = exports.outcomes.get(goodyHut)) !== null && _a !== void 0 ? _a : null);
+    game.engine.emit('culture:hut-claimed', goodyHut, city, (_a = exports.outcomes.get(goodyHut)) !== null && _a !== void 0 ? _a : null, present);
     exports.outcomes.delete(goodyHut);
 });
 exports.openHuts = openHuts;
