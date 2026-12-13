@@ -23,7 +23,7 @@ const city = (gold: number) =>
         ],
       },
     } as never),
-  square = (x: number, y: number) =>
+  tile = (x: number, y: number) =>
     ({ x, y, terrain: { _: 'Plains' } } as never),
   sent: unknown[] = [],
   context = (readOnly = false) => ({
@@ -41,18 +41,18 @@ describe('ui-culture: buying a tile from the city screen', (): void => {
   });
 
   it("should show every tile the city could come to hold on its map, and nothing for a city that isn't the player's", (): void => {
-    expect(cultureReach.squares(city(0))).to.eql([
+    expect(cultureReach.tiles(city(0))).to.eql([
       { x: 5, y: 7 },
       { x: 5, y: 2 },
     ]);
-    expect(cultureReach.squares({ id: 'City-2' } as never)).to.eql([]);
+    expect(cultureReach.tiles({ id: 'City-2' } as never)).to.eql([]);
   });
 
   it('should offer a tile the city could buy at its price, and buy it once the player says so', (): void => {
-    const action = buyTileAction.action(square(5, 7), city(120), context())!;
+    const action = buyTileAction.action(tile(5, 7), city(120), context())!;
 
     expect([action.label, action.enabled]).to.eql(['Buy for 50 gold', true]);
-    expect(buyTileAction.action(square(5, 2), city(120), context())).to.equal(
+    expect(buyTileAction.action(tile(5, 2), city(120), context())).to.equal(
       null
     );
 
@@ -63,7 +63,7 @@ describe('ui-culture: buying a tile from the city screen', (): void => {
     expect(asked.map(({ title, body }) => [title, body])).to.eql([
       [
         'Buy a tile with gold',
-        'Buy this Plains tile for 50 gold? You have 120. The city holds it at once.',
+        'Buy the Plains tile at 5, 7 for 50 gold? You have 120. The city holds it at once.',
       ],
     ]);
     expect(sent).to.eql([]);
@@ -76,11 +76,11 @@ describe('ui-culture: buying a tile from the city screen', (): void => {
   });
 
   it("should say why a tile can't be bought when the player is short of gold, and offer nothing in a city only shown", (): void => {
-    const action = buyTileAction.action(square(5, 7), city(30), context())!;
+    const action = buyTileAction.action(tile(5, 7), city(30), context())!;
 
     expect([action.enabled, action.reason]).to.eql([false, 'you have 30 gold']);
-    expect(
-      buyTileAction.action(square(5, 7), city(120), context(true))
-    ).to.equal(null);
+    expect(buyTileAction.action(tile(5, 7), city(120), context(true))).to.equal(
+      null
+    );
   });
 });

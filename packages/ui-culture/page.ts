@@ -4,7 +4,7 @@ import { buyTileAction, cultureReach } from './buyTiles';
 import {
   cityMapExtents,
   cityTileActions,
-} from '@civ-clone/ui-city/components/lib/cityMapSquares';
+} from '@civ-clone/ui-city/components/lib/cityMapTiles';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import cityCultureSection from './CityCulture';

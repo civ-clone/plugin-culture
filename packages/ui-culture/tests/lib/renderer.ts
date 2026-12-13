@@ -8,6 +8,10 @@ const stood = new Map<string, string>([
       '@civ-clone/ui-component-window/ConfirmationWindow',
       require.resolve('./ConfirmationWindow'),
     ],
+    [
+      '@civ-clone/ui-city/components/lib/cityMapTiles',
+      require.resolve('./cityMapTiles'),
+    ],
   ]),
   resolve = (Module as any)._resolveFilename;
 

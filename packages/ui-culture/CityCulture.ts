@@ -1,5 +1,6 @@
 import { CitySection } from '@civ-clone/ui-city/components/lib/citySections';
-import { confirmPurchase, goldOf, purchasesOf, squareName } from './buyTiles';
+import { confirmPurchase, goldOf, purchasesOf, tileName } from './buyTiles';
+import { highlightCityTile } from '@civ-clone/ui-city/components/lib/cityMapTiles';
 import { t } from 'i18next';
 
 // As `@civ-clone/culture` sends it with each of the player's cities (`culture`).
@@ -75,9 +76,9 @@ export const cityCultureSection: CitySection = {
       purchases.forEach((purchase) => {
         const item = document.createElement('li'),
           tile = tiles.get(`${purchase.x},${purchase.y}`),
-          square = tile === undefined ? '' : squareName(tile),
+          name = tile === undefined ? '' : tileName(tile),
           words = t('City.culture.toBuyItem', {
-            square,
+            tile: name,
             cost: purchase.cost,
             interpolation: { escapeValue: false },
           });
@@ -85,14 +86,26 @@ export const cityCultureSection: CitySection = {
         if (context.readOnly) {
           item.textContent = words;
         } else {
-          const buy = document.createElement('button');
+          const buy = document.createElement('button'),
+            // The words as one item of the button's, so the gold's icon the page draws in them stays beside the word,
+            //  as the system's buttons keep theirs (web-renderer#1996).
+            label = document.createElement('span'),
+            // The tile on the city's map, pointed out while the pointer or the keyboard is on its button.
+            point = (on: boolean) => () =>
+              highlightCityTile(on ? { x: purchase.x, y: purchase.y } : null);
 
           buy.type = 'button';
           buy.className = 'btn-secondary';
-          buy.textContent = words;
+          label.className = 'btn-label';
+          label.textContent = words;
+          buy.append(label);
+          buy.addEventListener('mouseenter', point(true));
+          buy.addEventListener('focus', point(true));
+          buy.addEventListener('mouseleave', point(false));
+          buy.addEventListener('blur', point(false));
           buy.disabled = gold < purchase.cost;
           buy.addEventListener('click', () =>
-            confirmPurchase(city, purchase, context, square)
+            confirmPurchase(city, purchase, context, name)
           );
           item.append(buy);
         }

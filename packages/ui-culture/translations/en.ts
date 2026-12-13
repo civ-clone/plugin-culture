@@ -55,11 +55,13 @@ i18next.addResources('en', 'default', {
     'Gold'
   )}gold`,
   'City.culture.buyTitle': `Buy a tile with ${yieldMark('Gold')}gold`,
-  'City.culture.buyBody': `Buy this {{- square}} tile for {{cost, number}} ${yieldMark(
+  'City.culture.buyBody': `Buy the {{- tile}} for {{cost, number}} ${yieldMark(
     'Gold'
   )}gold? You have {{gold, number}}. The city holds it at once.`,
+  // A tile in the list of those to buy, and in the question: told apart from others of its terrain by where it is.
+  'City.culture.tileName': '{{- terrain}} tile at {{x, number}}, {{y, number}}',
   'City.culture.toBuy': 'Tiles to buy',
-  'City.culture.toBuyItem': `{{- square}} for {{cost, number}} ${yieldMark(
+  'City.culture.toBuyItem': `{{- tile}} for {{cost, number}} ${yieldMark(
     'Gold'
   )}gold`,
   'City.culture.toBuyHint': 'Or click one on the map.',

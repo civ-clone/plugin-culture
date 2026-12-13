@@ -4,14 +4,14 @@ import {
   CityTileAction,
   CityTileActionContext,
   CityTileActionEntry,
-} from '@civ-clone/ui-city/components/lib/cityMapSquares';
+} from '@civ-clone/ui-city/components/lib/cityMapTiles';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import { t } from 'i18next';
 
 /** A tile a city could buy with gold, and its price, as `@civ-clone/culture` sends it with the city's `culture`. */
 export type TilePurchase = { x: number; y: number; cost: number };
 
-const isSquare = (value: unknown): value is Coordinate =>
+const isTile = (value: unknown): value is Coordinate =>
   typeof value === 'object' &&
   value !== null &&
   Number.isInteger((value as Coordinate).x) &&
@@ -33,11 +33,10 @@ const cultureOf = (
     purchases: Array.isArray(culture.purchases)
       ? culture.purchases.filter(
           (purchase): purchase is TilePurchase =>
-            isSquare(purchase) &&
-            Number.isFinite((purchase as TilePurchase).cost)
+            isTile(purchase) && Number.isFinite((purchase as TilePurchase).cost)
         )
       : [],
-    reach: Array.isArray(culture.reach) ? culture.reach.filter(isSquare) : [],
+    reach: Array.isArray(culture.reach) ? culture.reach.filter(isTile) : [],
   };
 };
 
@@ -67,12 +66,12 @@ export const confirmPurchase = (
   city: City,
   purchase: TilePurchase,
   context: CityTileActionContext,
-  square: string
+  tile: string
 ): void => {
   new ConfirmationWindow(
     t('City.culture.buyTitle'),
     t('City.culture.buyBody', {
-      square,
+      tile,
       cost: purchase.cost,
       gold: goldOf(city),
       ...asText,
@@ -88,14 +87,27 @@ export const confirmPurchase = (
   );
 };
 
-/** A square in words: its terrain. */
-export const squareName = (tile: Pick<PlayerTile, 'terrain'>): string =>
-  t(`${tile.terrain._}.name`, { defaultValue: tile.terrain._, ns: 'world' });
+/**
+ * A tile in words, told apart from others of its terrain: its terrain and where it is, as the map's tooltips say where
+ *  a unit is.
+ */
+export const tileName = (
+  tile: Pick<PlayerTile, 'terrain' | 'x' | 'y'>
+): string =>
+  t('City.culture.tileName', {
+    terrain: t(`${tile.terrain._}.name`, {
+      defaultValue: tile.terrain._,
+      ns: 'world',
+    }),
+    x: tile.x,
+    y: tile.y,
+    ...asText,
+  });
 
 /** The city screen's map shows every tile the city could come to hold, round its own (civ-clone/web-renderer#1976). */
 export const cultureReach: CityMapExtent = {
   order: 10,
-  squares: (city) => cultureOf(city)?.reach ?? [],
+  tiles: (city) => cultureOf(city)?.reach ?? [],
 };
 
 /**
@@ -126,7 +138,7 @@ export const buyTileAction: CityTileActionEntry = {
       ...(enabled
         ? {}
         : { reason: t('City.culture.shortOfGold', { gold, ...asText }) }),
-      run: () => confirmPurchase(city, purchase, context, squareName(tile)),
+      run: () => confirmPurchase(city, purchase, context, tileName(tile)),
     };
   },
 };
