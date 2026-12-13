@@ -2,7 +2,6 @@ import { Requirement } from '@civ-clone/core-requirement/Requirement';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import City from '@civ-clone/core-city/City';
 import Game from '@civ-clone/core-game/Game';
-export declare const ROUTE_JOBS: string[];
 export declare const cultureWonders: (typeof Wonder)[];
 /** The advance each Wonder of culture needs, as `game.requirements` entries. */
 export declare const requiresAdvance: Requirement[];
