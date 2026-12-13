@@ -23,6 +23,7 @@
   },
   "peerDependencies": {
     "@civ-clone/base-city-improvement-monument": "^0.1.0",
+    "@civ-clone/base-wonder-culture": "^0.1.0",
     "@civ-clone/base-yield-culture": "^0.1.0",
     "@civ-clone/core-city": "^0.1.28",
     "@civ-clone/core-goody-hut": "^0.1.7",

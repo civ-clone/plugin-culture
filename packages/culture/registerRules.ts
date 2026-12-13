@@ -1,13 +1,24 @@
 import {
   CATHEDRAL_CULTURE,
+  COLOSSEUM_CULTURE,
+  COURTHOUSE_CULTURE,
+  GRAND_GALLERY_COST,
+  GRAND_GALLERY_CULTURE,
+  GRAND_MUSEUM_COST,
+  GRAND_MUSEUM_CULTURE,
+  HILLTOP_STATUE_COST,
+  HILLTOP_STATUE_CULTURE,
+  LIBRARY_CULTURE,
+  MARBLE_TEMPLE_COST,
+  MARBLE_TEMPLE_CULTURE,
   MONUMENT_COST,
   MONUMENT_CULTURE,
   MONUMENT_FROM_SIZE,
   MONUMENT_PRIORITY,
   PALACE_CULTURE,
   TEMPLE_CULTURE,
+  UNIVERSITY_CULTURE,
   WONDER_CULTURE,
-  tileCost,
 } from './numbers';
 import { found, reveal, nextTile } from './lib/borders';
 import { opening, openHuts, outcomes } from './lib/huts';
@@ -15,7 +26,25 @@ import ActionPerformed from '@civ-clone/core-goody-hut/Rules/ActionPerformed';
 import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
 import GoodyHutAction from '@civ-clone/core-goody-hut/Action';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import {
+  GrandGallery,
+  GrandMuseum,
+  HilltopStatue,
+  MarbleTemple,
+} from '@civ-clone/base-wonder-culture/Wonders';
+import Advance from '@civ-clone/core-science/Advance';
+import Banking from '@civ-clone/base-science-advance-banking/Banking';
+import Build from '@civ-clone/core-city-build/Rules/Build';
 import BuildMonument from './Strategies/BuildMonument';
+import Colosseum from '@civ-clone/base-city-improvement-colosseum/Colosseum';
+import Courthouse from '@civ-clone/base-city-improvement-courthouse/Courthouse';
+import Democracy from '@civ-clone/base-science-advance-democracy/Democracy';
+import Library from '@civ-clone/base-city-improvement-library/Library';
+import Philosophy from '@civ-clone/base-science-advance-philosophy/Philosophy';
+import Plastics from '@civ-clone/base-science-advance-plastics/Plastics';
+import University from '@civ-clone/base-city-improvement-university/University';
+import Wonder from '@civ-clone/core-wonder/Wonder';
+import { nextTileCost } from './lib/cost';
 import BuildPriority from '@civ-clone/core-city-build/Rules/BuildPriority';
 import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
 import CanFoundCity from '@civ-clone/core-city/Rules/CanFoundCity';
@@ -51,6 +80,18 @@ import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 
 type ImprovementType = typeof CityImprovement;
 
+/** The Wonders of culture (plugin-culture#11): each with its cost, its culture, and the advance it needs. */
+const wonders: [typeof Wonder, number, number, typeof Advance][] = [
+  [MarbleTemple, MARBLE_TEMPLE_COST, MARBLE_TEMPLE_CULTURE, Philosophy],
+  [GrandGallery, GRAND_GALLERY_COST, GRAND_GALLERY_CULTURE, Banking],
+  [GrandMuseum, GRAND_MUSEUM_COST, GRAND_MUSEUM_CULTURE, Democracy],
+  [HilltopStatue, HILLTOP_STATUE_COST, HILLTOP_STATUE_CULTURE, Plastics],
+];
+
+export const cultureWonders: (typeof Wonder)[] = wonders.map(
+  ([WonderType]) => WonderType
+);
+
 // Each game's cities' room to grow, by the game, for what reads it outside the rules: the data the client is sent.
 const growthOf = new WeakMap<Game, Map<City, boolean>>();
 
@@ -64,6 +105,14 @@ export const canGrow = (city: City, game: Game = defaultGame): boolean | null =>
 /** The culture rules of the tickable Culture add-on, and its computer players' strategy, in `game`. */
 export const register = (game: Game): void => {
   const owners = game.extension(tileOwners),
+    // The Wonders of culture in `city`'s, not counted among its other Wonders.
+    otherWonders = (city: City): number =>
+      game.wonders
+        .getByCity(city)
+        .filter(
+          (wonder): boolean =>
+            !cultureWonders.some((WonderType) => wonder instanceof WonderType)
+        ).length,
     has = (city: City, Improvement: ImprovementType): boolean =>
       game.cityImprovements
         .getByCity(city)
@@ -115,7 +164,7 @@ export const register = (game: Game): void => {
     // The city buys the next tile it would hold, if its culture covers it: one a turn, as in Civilization V.
     grow = (city: City): void => {
       const store = game.extension(cultureStores).forCity(city),
-        cost = tileCost(store.spentOn());
+        cost = nextTileCost(game, city);
 
       if (store.value() < cost) {
         return;
@@ -140,7 +189,7 @@ export const register = (game: Game): void => {
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
     canGrow = new Map<City, boolean>();
 
-  game.availableCityBuildItems.register(Monument);
+  game.availableCityBuildItems.register(Monument, ...cultureWonders);
   game.classes.register(Monument);
 
   game.rules.register(
@@ -275,6 +324,26 @@ export const register = (game: Game): void => {
 
     // The Monument: any city can build it.
     ...buildCost(Monument, MONUMENT_COST, 'culture:city/build-cost'),
+    // The Wonders of culture, each once its player knows its advance; built once in the world, as the sets' Wonders
+    //  are, by the sets' own rules for any Wonder, which their computer players build as they build theirs.
+    ...wonders.flatMap(([WonderType, cost, , AdvanceType]) => [
+      ...buildCost(WonderType, cost, 'culture:city/build-cost'),
+      new Build(
+        `culture:city/build/requires-advance/${WonderType.name}`,
+        WonderType,
+        new Criterion(
+          (city: City, BuildItem: unknown): boolean => BuildItem === WonderType
+        ),
+        new Effect(
+          (city: City): Criterion =>
+            new Criterion((): boolean =>
+              game.playerResearch
+                .getByPlayer(city.player())
+                .completed(AdvanceType)
+            )
+        )
+      ),
+    ]),
     new BuildPriority(
       'culture:city/build-priority/monument',
       new Criterion(
@@ -291,18 +360,39 @@ export const register = (game: Game): void => {
     buildingCulture(Palace, PALACE_CULTURE, 'palace'),
     buildingCulture(Temple, TEMPLE_CULTURE, 'temple'),
     buildingCulture(Cathedral, CATHEDRAL_CULTURE, 'cathedral'),
-    // And each Wonder in the city.
+    // And more of the sets' own (plugin-culture#11).
+    buildingCulture(Colosseum, COLOSSEUM_CULTURE, 'colosseum'),
+    buildingCulture(Library, LIBRARY_CULTURE, 'library'),
+    buildingCulture(University, UNIVERSITY_CULTURE, 'university'),
+    buildingCulture(Courthouse, COURTHOUSE_CULTURE, 'courthouse'),
+    // The Wonders of culture, each its own.
+    ...wonders.map(
+      ([WonderType, , culture]) =>
+        new CityYield(
+          `culture:city/yield/${WonderType.name}`,
+          new Criterion((city: City): boolean =>
+            game.wonders
+              .getByCity(city)
+              .some((wonder): boolean => wonder instanceof WonderType)
+          ),
+          new Effect(
+            (): Yield => new Culture(culture, `culture:${WonderType.name}`)
+          ),
+          new Description({
+            type: 'city_yield',
+            subject: WonderType,
+            yield: Culture,
+            value: culture,
+          })
+        )
+    ),
+    // And each other Wonder in the city.
     new CityYield(
       'culture:city/yield/wonders',
-      new Criterion(
-        (city: City): boolean => game.wonders.getByCity(city).length > 0
-      ),
+      new Criterion((city: City): boolean => otherWonders(city) > 0),
       new Effect(
         (city: City): Yield =>
-          new Culture(
-            game.wonders.getByCity(city).length * WONDER_CULTURE,
-            'culture:wonders'
-          )
+          new Culture(otherWonders(city) * WONDER_CULTURE, 'culture:wonders')
       )
     )
   );

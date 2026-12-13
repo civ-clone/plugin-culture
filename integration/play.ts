@@ -283,6 +283,52 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
           (improvement) =>
             typeNameOf(improvement.constructor as never) === 'Monument'
         ).length,
+      // The sets' own buildings that now make culture, and the Wonders of culture built (plugin-culture#11).
+      cultureBuildings: defaultGame.cityImprovements
+        .entries()
+        .filter((improvement) =>
+          ['Colosseum', 'Library', 'University', 'Courthouse'].includes(
+            typeNameOf(improvement.constructor as never)
+          )
+        ).length,
+      libraryCulture: libraryCulture(),
+      cultureWonders: defaultGame.wonders
+        .entries()
+        .map((wonder) => typeNameOf(wonder.constructor as never))
+        .filter((name) =>
+          [
+            'MarbleTemple',
+            'GrandGallery',
+            'GrandMuseum',
+            'HilltopStatue',
+          ].includes(name)
+        ),
+      // Cities offered the Marble Temple whose player doesn't know Philosophy, and cities whose player does that
+      //  aren't, while it stands nowhere: each should be none.
+      marbleTempleMisoffered: defaultGame.cities
+        .entries()
+        .filter((city: any) => !city.destroyed())
+        .filter((city: any) => {
+          const knows = defaultGame.playerResearch
+              .getByPlayer(city.player())
+              .complete()
+              .some(
+                (advance: any) =>
+                  typeNameOf(advance.constructor as never) === 'Philosophy'
+              ),
+            built = defaultGame.wonders
+              .entries()
+              .some(
+                (wonder) =>
+                  typeNameOf(wonder.constructor as never) === 'MarbleTemple'
+              ),
+            offered = defaultGame.cityBuilds
+              .getByCity(city)
+              .available()
+              .some((Item: any) => typeNameOf(Item) === 'MarbleTemple');
+
+          return built ? offered : offered !== knows;
+        }).length,
       // Cities that have bought a tile with culture.
       grown: stores.filter((store) => store.spentOn() > 0).length,
       tilesBought: stores.reduce((sum, store) => sum + store.spentOn(), 0),
@@ -429,7 +475,58 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
       );
     }).length;
   },
+  // What `culture()` measures a Library's culture with (plugin-culture#11), loaded as the game starts.
+  probe: { Library?: any; CityYield?: any; Culture?: any } = {},
+  // The culture a Library would add to a standing city without one: put in, measured, taken out again.
+  libraryCulture = (): number | null => {
+    const { Library, CityYield, Culture } = probe;
+
+    if (Library === undefined) {
+      return null;
+    }
+
+    const city = defaultGame.cities
+      .entries()
+      .find(
+        (candidate: any) =>
+          !candidate.destroyed() &&
+          !defaultGame.cityImprovements
+            .getByCity(candidate)
+            .some((improvement) => improvement instanceof Library)
+      );
+
+    if (city === undefined) {
+      return null;
+    }
+
+    const cultureOf = (): number =>
+        defaultGame.rules
+          .process(CityYield, city, [])
+          .flat()
+          .filter((value: any) => value instanceof Culture)
+          .reduce((sum: number, value: any) => sum + value.value(), 0),
+      before = cultureOf(),
+      library = new Library(city, defaultGame.rules);
+
+    defaultGame.cityImprovements.register(library);
+
+    const after = cultureOf();
+
+    defaultGame.cityImprovements.unregister(library);
+
+    return after - before;
+  },
   countChanges = async (): Promise<void> => {
+    probe.Library = (
+      await import('@civ-clone/base-city-improvement-library/Library')
+    ).default;
+    probe.CityYield = (
+      await import('@civ-clone/core-city/Rules/Yield')
+    ).default;
+    probe.Culture = (
+      await import('@civ-clone/base-yield-culture/Culture')
+    ).default;
+
     const { default: Effect } = await import('@civ-clone/core-rule/Effect'),
       { default: Captured } = await import(
         '@civ-clone/core-city/Rules/Captured'

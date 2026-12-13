@@ -29,5 +29,33 @@ export declare const TEMPLE_CULTURE = 1;
 export declare const CATHEDRAL_CULTURE = 1;
 /** And each Wonder: Civilization V's ancient and classical ones give 1. */
 export declare const WONDER_CULTURE = 1;
+/**
+ * More of the sets' own buildings (plugin-culture#11): the Colosseum gives 1, as Civilization V's Amphitheater does. Civ5
+ *  gives the Library, the University and the Courthouse none; here each gives 1, the harness's judgement.
+ */
+export declare const COLOSSEUM_CULTURE = 1;
+export declare const LIBRARY_CULTURE = 1;
+export declare const UNIVERSITY_CULTURE = 1;
+export declare const COURTHOUSE_CULTURE = 1;
+/**
+ * The Wonders of culture (plugin-culture#11), one an era: Civilization V's cost × ¾, as the Monument's is, rounded to
+ *  tens, and its culture, with 2 for each of its Great Work slots, counted as filled, as the sets have no Great Works.
+ *  None gets `WONDER_CULTURE` as well.
+ *  - The Marble Temple, Civ5's Parthenon: 250, 4 and an art slot.
+ *  - The Grand Gallery, the Uffizi: 625, 2 and three art slots.
+ *  - The Grand Museum, the Louvre: 750, 2 and four art slots.
+ *  - The Hilltop Statue, Cristo Redentor: 1,250 and 5; and as vanilla's cuts policies' cost by a third, its player's
+ *    tiles bought with culture cost a third less.
+ */
+export declare const MARBLE_TEMPLE_COST = 190;
+export declare const MARBLE_TEMPLE_CULTURE = 6;
+export declare const GRAND_GALLERY_COST = 470;
+export declare const GRAND_GALLERY_CULTURE = 8;
+export declare const GRAND_MUSEUM_COST = 560;
+export declare const GRAND_MUSEUM_CULTURE = 10;
+export declare const HILLTOP_STATUE_COST = 940;
+export declare const HILLTOP_STATUE_CULTURE = 5;
+/** What the Hilltop Statue leaves of a tile's cost to its player. */
+export declare const HILLTOP_STATUE_TILE_COST: number;
 /** The culture the next tile costs a city that has bought `bought` tiles by culture. */
 export declare const tileCost: (bought: number) => number;
