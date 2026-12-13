@@ -33,6 +33,7 @@ import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import { High, Low } from '@civ-clone/core-rule/Priorities';
+import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
 import Monument from '@civ-clone/base-city-improvement-monument/Monument';
 import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import Player from '@civ-clone/core-player/Player';
@@ -41,6 +42,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import TileReassigned from '@civ-clone/core-city/Rules/TileReassigned';
 import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import Unit from '@civ-clone/core-unit/Unit';
 import Yield from '@civ-clone/core-yield/Yield';
 import { buildCost } from '@civ-clone/core-city-build/Rules/BuildCost';
 import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
@@ -216,6 +218,23 @@ export const register = (game: Game): void => {
       new Effect((goodyHut: GoodyHut, action: GoodyHutAction): void => {
         outcomes.set(goodyHut, action);
       })
+    ),
+    // A unit that stands in or beside another player's borders makes contact with them, as one beside their units
+    //  does (plugin-culture#13, as in Civilization V): the set's own contact rules make it, whoever asks.
+    new MakesContact(
+      'culture:unit/makes-contact/territory',
+      new Effect((unit: Unit): Player[] =>
+        Array.from(
+          new Set(
+            [unit.tile(), ...unit.tile().getNeighbours()]
+              .map((tile: Tile): Player | null => owners.ownerOf(tile))
+              .filter(
+                (holder: Player | null): holder is Player =>
+                  holder !== null && holder !== unit.player()
+              )
+          )
+        )
+      )
     ),
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
     new CanBeWorked(

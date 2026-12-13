@@ -23,6 +23,7 @@ const Culture_1 = __importDefault(require("@civ-clone/base-yield-culture/Culture
 const Description_1 = __importDefault(require("@civ-clone/core-rule/Description"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const Priorities_1 = require("@civ-clone/core-rule/Priorities");
+const MakesContact_1 = __importDefault(require("@civ-clone/library-diplomacy/Rules/Unit/MakesContact"));
 const Monument_1 = __importDefault(require("@civ-clone/base-city-improvement-monument/Monument"));
 const Palace_1 = __importDefault(require("@civ-clone/base-city-improvement-palace/Palace"));
 const Temple_1 = __importDefault(require("@civ-clone/base-city-improvement-temple/Temple"));
@@ -139,6 +140,11 @@ const register = (game) => {
     new ActionPerformed_1.default('culture:goody-hut/action-performed/claimed', new Criterion_1.default((goodyHut) => huts_1.opening.has(goodyHut)), new Effect_1.default((goodyHut, action) => {
         huts_1.outcomes.set(goodyHut, action);
     })), 
+    // A unit that stands in or beside another player's borders makes contact with them, as one beside their units
+    //  does (plugin-culture#13, as in Civilization V): the set's own contact rules make it, whoever asks.
+    new MakesContact_1.default('culture:unit/makes-contact/territory', new Effect_1.default((unit) => Array.from(new Set([unit.tile(), ...unit.tile().getNeighbours()]
+        .map((tile) => owners.ownerOf(tile))
+        .filter((holder) => holder !== null && holder !== unit.player()))))), 
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
     new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => tile === city.tile() || owners.ownerOf(tile) === city.player())), 
     // No city is founded on a tile another player holds (civ-clone/web-renderer#1973): Settlers, a hut's tribe, and the

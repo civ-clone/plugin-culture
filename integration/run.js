@@ -305,6 +305,20 @@ checks.push([
   [true, 0, 0],
 ]);
 
+// Contact made by a unit reaching another player's borders, with none of their units near (plugin-culture#13).
+const contactsByTerritory = [
+  culture,
+  ...others.map(([, result]) => result.culture),
+]
+  .concat(together === null ? [] : [together.culture])
+  .reduce((sum, result) => sum + (result.contactsByTerritory ?? 0), 0);
+
+checks.push([
+  "a unit that reaches another player's borders makes contact with them, somewhere, with none of their units near",
+  [contactsByTerritory > 0, plain.culture?.contactsByTerritory ?? 0],
+  [true, 0],
+]);
+
 checks.push([
   "no unit that fights walks into a treaty partner's borders and keeps the treaty",
   ticked.borders.trespasses,
@@ -352,6 +366,9 @@ process.stdout.write(
   `\nHuts opened by borders: ${hutsClaimed} (${JSON.stringify(
     culture.hutsClaimed
   )} in the first game)\n`
+);
+process.stdout.write(
+  `\nContacts made by borders: ${contactsByTerritory} (${culture.contactsByTerritory} in the first game)\n`
 );
 process.stdout.write(
   `\nBorders: ${ticked.borders.walkedOut} moves out of a partner's land; ${ticked.borders.inPartnersLand} fighting units left standing in one at the end\n`
