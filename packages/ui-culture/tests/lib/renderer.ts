@@ -1,0 +1,15 @@
+// What the translations import of the renderer, which isn't on npm, resolved to stand-ins (`./yieldMark`). Imported
+//  first by a test that loads them.
+import Module from 'module';
+
+const stood = new Map<string, string>([
+    ['@civ-clone/ui-protocol/yieldMark', require.resolve('./yieldMark')],
+  ]),
+  resolve = (Module as any)._resolveFilename;
+
+(Module as any)._resolveFilename = function (
+  request: string,
+  ...rest: unknown[]
+): string {
+  return stood.get(request) ?? resolve.call(this, request, ...rest);
+};

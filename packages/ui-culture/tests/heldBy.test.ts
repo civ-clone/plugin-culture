@@ -1,3 +1,4 @@
+import './lib/renderer';
 import { expect } from 'chai';
 import heldByRows from '../heldBy';
 import i18next from 'i18next';
