@@ -292,6 +292,7 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
           )
         ).length,
       libraryCulture: libraryCulture(),
+      cultureReligion: cultureReligion(),
       cultureWonders: defaultGame.wonders
         .entries()
         .map((wonder) => typeNameOf(wonder.constructor as never))
@@ -529,6 +530,105 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
       defaultGame.cityImprovements.unregister(library);
     }
   },
+  // What `cultureReligion()` reads Religion's state with (plugin-culture#12), loaded as a game with Religion starts.
+  religionProbe: { stateOf?: any; FoundedReligion?: any } = {},
+  // Culture and Religion together: whether the glue package's rules and beliefs are in the game, whether computer
+  //  players weigh its beliefs, and the culture a holy city makes of its own. A city is made a holy city for the
+  //  measure, as few religions are founded in a short game, and then each holy city founded in play is measured too.
+  cultureReligion = () => {
+    const { stateOf, FoundedReligion } = religionProbe,
+      state = stateOf?.(defaultGame) ?? null,
+      names = (extension: string): string[] =>
+        registry(extension).map((belief: any) => typeNameOf(belief)),
+      player = defaultGame.players.entries()[0],
+      ancestorTales = defaultGame.classes.get('AncestorTalesBelief'),
+      templeChants = defaultGame.classes.get('TempleChantsBelief'),
+      holyCulture = (city: any): number =>
+        defaultGame.rules
+          .process(probe.CityYield, city, [])
+          .flat()
+          .flatMap((value: any) => value.values())
+          .filter(
+            ([, provider]: [number, string]) =>
+              provider === 'culture-religion:holy-city'
+          )
+          .reduce((sum: number, [value]: [number, string]) => sum + value, 0),
+      measured = (): number | null => {
+        if (state === null) {
+          return null;
+        }
+
+        const founded = state.founded(),
+          city = defaultGame.cities
+            .entries()
+            .find(
+              (candidate: any) =>
+                !candidate.destroyed() &&
+                !founded
+                  .entries()
+                  .some((other: any) => other.holyCity() === candidate)
+            ),
+          [Religion] = registry('core-religion:religions');
+
+        if (city === undefined || Religion === undefined) {
+          return null;
+        }
+
+        const made = new FoundedReligion(
+            Religion,
+            city.player(),
+            city,
+            0,
+            founded
+          ),
+          before = holyCulture(city);
+
+        founded.register(made);
+
+        try {
+          return holyCulture(city) - before;
+        } finally {
+          founded.unregister(made);
+        }
+      };
+
+    return {
+      rules: defaultGame.rules
+        .entries()
+        .filter((rule) => /^culture-religion:/.test(rule.id() ?? '')).length,
+      offered:
+        names('core-religion:pantheon-beliefs').includes(
+          'AncestorTalesBelief'
+        ) &&
+        names('core-religion:religion-beliefs').includes('TempleChantsBelief'),
+      weights:
+        state === null || ancestorTales === null || templeChants === null
+          ? null
+          : [
+              state.beliefWeight(ancestorTales, player) ===
+                (defaultGame.cityImprovements
+                  .entries()
+                  .some(
+                    (improvement: any) =>
+                      !improvement.city().destroyed() &&
+                      improvement.city().player() === player &&
+                      typeNameOf(improvement.constructor as never) === 'Shrine'
+                  )
+                  ? 1.25
+                  : 0.75),
+              state.beliefWeight(templeChants, player),
+            ],
+      holyCityCulture: measured(),
+      holyCitiesFounded:
+        state === null
+          ? []
+          : state
+              .founded()
+              .entries()
+              .filter((founded: any) => !founded.holyCity().destroyed())
+              .map((founded: any) => holyCulture(founded.holyCity())),
+    };
+  },
   countChanges = async (): Promise<void> => {
     probe.Library = (
       await import('@civ-clone/base-city-improvement-library/Library')
@@ -539,6 +639,15 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
     probe.Culture = (
       await import('@civ-clone/base-yield-culture/Culture')
     ).default;
+
+    if (ALSO.includes('religion')) {
+      religionProbe.stateOf = (
+        await import('@civ-clone/religion/lib/state')
+      ).stateOf;
+      religionProbe.FoundedReligion = (
+        await import('@civ-clone/core-religion/FoundedReligion')
+      ).default;
+    }
 
     const { default: Effect } = await import('@civ-clone/core-rule/Effect'),
       { default: Captured } = await import(

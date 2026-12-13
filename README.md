@@ -25,6 +25,11 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   looks for contact (on a move, as a unit is made, at the turn's start); Civ2's on a move only, and once two players are
   in contact they meet only as the set has them meet.
 - Computer players build Monuments.
+- With Religion ticked too, a glue package joins the game (`@civ-clone/culture-religion`, through the plugin loader's
+  `when`, so neither add-on needs the other): a pantheon belief, Ancestor Tales, whose Shrines each make 1 culture, as
+  Civilization V's Ancestor Worship; a follower belief, Temple Chants, whose Temples make 2 culture in each city following
+  the religion, as Choral Music; and each religion's holy city makes 1 culture of its own, whoever holds it. Computer
+  players want the two beliefs a little more than most.
 - The map draws each player's borders, in 2D and 3D, from each city's `territory`.
 
 ## Packages
@@ -39,6 +44,7 @@ Territory itself, which city and so which player holds each tile, is the engine'
 | `@civ-clone/base-wonder-culture`            | The four Wonders of culture.                                                    |
 | `@civ-clone/culture`                        | The add-on: what makes culture, how borders grow, and the computer players' AI. |
 | `@civ-clone/ui-culture`                     | What the renderer shows of it.                                                  |
+| `@civ-clone/culture-religion`               | Culture and Religion together, in any game with both ticked.                    |
 
 ## Not yet
 

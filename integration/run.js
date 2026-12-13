@@ -344,6 +344,26 @@ checks.push([
   [games.map(() => 1), games.map(() => 0)],
 ]);
 
+// Culture and Religion together (plugin-culture#12): the glue package is in a game with both ticked, and in no other.
+//  A holy city is measured as one made for the measure, and as any founded in play.
+if (together !== null && withOthers.includes('religion')) {
+  const glue = together.culture.cultureReligion;
+
+  checks.push([
+    'with Religion ticked too, its culture beliefs are offered and weighed, and a holy city makes 1 more culture; with Culture alone, none of that is in the game',
+    [
+      glue.rules,
+      glue.offered,
+      glue.weights,
+      glue.holyCityCulture,
+      glue.holyCitiesFounded.filter((value) => value !== 1).length,
+      culture.cultureReligion.rules,
+      culture.cultureReligion.offered,
+    ],
+    [3, true, [true, 1.5], 1, 0, 0, false],
+  ]);
+}
+
 checks.push([
   "no unit that fights walks into a treaty partner's borders and keeps the treaty",
   ticked.borders.trespasses,
@@ -401,6 +421,15 @@ process.stdout.write(
     games.map((result) => result.cultureWonders)
   )}\n`
 );
+if (together !== null) {
+  process.stdout.write(
+    `\nWith ${withOthers.join(', ')} too: holy cities founded ${
+      together.culture.cultureReligion.holyCitiesFounded.length
+    }, their culture of their own ${JSON.stringify(
+      together.culture.cultureReligion.holyCitiesFounded
+    )}\n`
+  );
+}
 process.stdout.write(
   `\nContacts made by borders: ${contactsByTerritory} (${culture.contactsByTerritory} in the first game)\n`
 );

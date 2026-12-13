@@ -1,0 +1,33 @@
+{
+  "name": "@civ-clone/culture-religion",
+  "version": "0.1.0",
+  "description": "Culture and Religion together in a civ-clone game: a pantheon belief and a follower belief that add culture, and a religion's holy city making 1 more culture. Part of any game that has both add-ons, and of no other.",
+  "main": "index.js",
+  "repository": "git@github.com:civ-clone/plugin-culture.git",
+  "author": "dom111 <dom111@users.noreply.github.com>",
+  "license": "MIT",
+  "keywords": [
+    "typescript",
+    "civilization",
+    "civ-clone-plugin"
+  ],
+  "civ-clone": {
+    "when": [
+      "@civ-clone/culture",
+      "@civ-clone/religion"
+    ]
+  },
+  "peerDependencies": {
+    "@civ-clone/base-city-improvement-temple": "^0.1.0",
+    "@civ-clone/base-yield-culture": "^0.1.0",
+    "@civ-clone/core-city": "^0.1.28",
+    "@civ-clone/core-city-improvement": "^0.1.9",
+    "@civ-clone/core-game": "^0.1.20",
+    "@civ-clone/core-player": "^0.1.10",
+    "@civ-clone/core-religion": "^0.1.4",
+    "@civ-clone/core-rule": "^0.1.11",
+    "@civ-clone/core-yield": "^0.1.6",
+    "@civ-clone/culture": "^0.1.0",
+    "@civ-clone/religion": "^0.1.6"
+  }
+}
