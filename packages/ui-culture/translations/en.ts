@@ -59,6 +59,10 @@ i18next.addResources('en', 'default', {
   'City.culture.buyBody': `Buy the {{- tile}} for {{cost, number}} ${yieldMark(
     'Gold'
   )}gold? You have {{gold, number}}. The city holds it at once.`,
+  // Why the city can't work one of its own tiles: a rival's city's borders hold it, said as the city's map says who
+  //  holds a tile beyond the city's own, or its own don't reach it yet.
+  'City.culture.heldBy': "held by {{- city}}, a rival's city",
+  'City.culture.outsideBorders': "outside the city's borders",
   // A tile in the question: told apart from others of its terrain by where it is.
   'City.culture.tileName': '{{- terrain}} tile at {{x, number}}, {{y, number}}',
   // In the city's Culture section, where it could buy a tile: how, and the least one costs; and the player's gold, where
