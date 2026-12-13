@@ -255,4 +255,21 @@ describe("ui-culture: a rival city's territory", (): void => {
     expect(forViewer(territory, { seen: seeing() })).to.eql([]);
     expect(forViewer(null, { seen: seeing(1) })).to.equal(null);
   });
+
+  it('should say which tiles it holds, so a player who sees one is sent the city again', async (): Promise<void> => {
+    await handler();
+
+    const { onTile } = contributed.get('@civ-clone/ui-culture').foreign.City
+        .territory as {
+        onTile: (value: unknown, x: number, y: number) => boolean;
+      },
+      territory = [
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+      ];
+
+    expect(onTile(territory, 2, 1)).to.equal(true);
+    expect(onTile(territory, 1, 2)).to.equal(false);
+    expect(onTile(null, 1, 1)).to.equal(false);
+  });
 });

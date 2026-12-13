@@ -128,7 +128,7 @@ contribute('@civ-clone/ui-culture', {
   foreign: {
     City: {
       // As last seen, and to each player only on the tiles they've seen, so it doesn't give away the shape of land they
-      //  haven't (plugin-culture#4).
+      //  haven't (plugin-culture#4); sent again as they come to see one of its tiles.
       territory: {
         read: (city) => territoryOf(city),
         forViewer: (territory, viewer) =>
@@ -141,6 +141,16 @@ contribute('@civ-clone/ui-culture', {
                   viewer.seen(tile.x as number, tile.y as number)
               )
             : null,
+        onTile: (territory, x, y) =>
+          Array.isArray(territory) &&
+          territory.some(
+            (tile) =>
+              tile !== null &&
+              typeof tile === 'object' &&
+              !Array.isArray(tile) &&
+              tile.x === x &&
+              tile.y === y
+          ),
       },
     },
   },
