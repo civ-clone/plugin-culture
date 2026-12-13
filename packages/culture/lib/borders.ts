@@ -51,7 +51,7 @@ export const tileValue = (game: Game, city: City, tile: Tile): number =>
  *  ring past their fat cross: another rule can still give such a tile worth, for a resource, say.
  */
 export const yieldValue = (city: City, tile: Tile): number =>
-  city.tiles().includes(tile)
+  city.tiles()?.includes(tile) === true
     ? city
         .tileYields(tile)
         .reduce((total, tileYield) => total + tileYield.value(), 0)

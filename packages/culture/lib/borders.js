@@ -41,11 +41,14 @@ exports.tileValue = tileValue;
  *  tile the city can't work, one beyond its own tiles (`City#tiles`), as Civ1's and Civ2's cities can't work the
  *  ring past their fat cross: another rule can still give such a tile worth, for a resource, say.
  */
-const yieldValue = (city, tile) => city.tiles().includes(tile)
-    ? city
-        .tileYields(tile)
-        .reduce((total, tileYield) => total + tileYield.value(), 0)
-    : 0;
+const yieldValue = (city, tile) => {
+    var _a;
+    return ((_a = city.tiles()) === null || _a === void 0 ? void 0 : _a.includes(tile)) === true
+        ? city
+            .tileYields(tile)
+            .reduce((total, tileYield) => total + tileYield.value(), 0)
+        : 0;
+};
 exports.yieldValue = yieldValue;
 /**
  * `tiles` in the order `city` would take them, best first: worth most to the city (`tileValue`);

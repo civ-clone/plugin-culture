@@ -164,18 +164,6 @@ describe('culture: which tile a city holds next', (): void => {
     owners.claim(world.get(5, 3), city);
 
     expect(city.tiles().includes(world.get(5, 2))).to.equal(false);
-    console.log(
-      'DBG',
-      at(nextTile(game, city)),
-      city.tiles().length,
-      require('../lib/borders')
-        .frontier(game, city)
-        .map((t: Tile) => [
-          t.x(),
-          t.y(),
-          require('../lib/borders').tileValue(game, city, t),
-        ])
-    );
     expect(city.tile().distanceFrom(nextTile(game, city)!)).to.equal(2);
   });
 
