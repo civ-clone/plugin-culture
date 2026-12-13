@@ -9,14 +9,6 @@ export declare const LATER_TILE_EXPONENT = 1.1;
  *  where the city's land ends.
  */
 export declare const MAXIMUM_DISTANCE = 3;
-/**
- * How a city chooses its next tile, the cheapest first, as `PLOT_INFLUENCE_*` have it: further away costs more, water
- *  more, and each of the tile's yields to the city's player less. A tile the city can work costs less than one beyond.
- */
-export declare const INFLUENCE_DISTANCE = 100;
-export declare const INFLUENCE_WATER = 25;
-export declare const INFLUENCE_YIELD = -10;
-export declare const INFLUENCE_WORKABLE = -50;
 /** The Monument: a city's first culture of its own. Civilization V's costs 40 and gives 2. */
 export declare const MONUMENT_COST = 30;
 export declare const MONUMENT_CULTURE = 2;

@@ -39,6 +39,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = exports.canGrow = exports.requiresAdvance = exports.cultureWonders = void 0;
 const numbers_1 = require("./numbers");
 const borders_1 = require("./lib/borders");
+const BorderTileValue_1 = __importDefault(require("./Rules/BorderTileValue"));
 const huts_1 = require("./lib/huts");
 const ActionPerformed_1 = __importDefault(require("@civ-clone/core-goody-hut/Rules/ActionPerformed"));
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
@@ -165,6 +166,8 @@ const register = (game) => {
         ], ...exports.requiresAdvance);
     game.classes.register(Monument_1.default, ...exports.cultureWonders);
     game.rules.register(
+    // What a tile is worth to a city, as it chooses which to hold or buy: the yield it would get from working it.
+    new BorderTileValue_1.default('culture:border/value/yield', new Effect_1.default((city, tile) => (0, borders_1.yieldValue)(city, tile))), 
     // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
     //  tile to work, which it may only take from the city's territory.
     new Created_1.default('culture:city/created/territory', new Priorities_1.High(), new Effect_1.default((city) => {
@@ -221,7 +224,7 @@ const register = (game) => {
         });
         // However a tile came to be held by another player, none of theirs stays worked by these cities.
         releaseHeldTiles();
-        cities.forEach((city) => canGrow.set(city, (0, borders_1.nextTile)(game, city) !== null));
+        cities.forEach((city) => canGrow.set(city, (0, borders_1.frontier)(game, city).length > 0));
     })), 
     // A hut a city's borders take in opens for its player (plugin-culture#10): what it gave is kept, to be told.
     new ActionPerformed_1.default('culture:goody-hut/action-performed/claimed', new Criterion_1.default((goodyHut) => huts_1.opening.has(goodyHut)), new Effect_1.default((goodyHut, action) => {

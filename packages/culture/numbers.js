@@ -2,7 +2,7 @@
 // The add-on's numbers, each from Civilization V's (its `Defines` and buildings) unless said otherwise, at the scale of
 //  the sets' own shields: a Civ1 Temple costs 40.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.tileCost = exports.HILLTOP_STATUE_TILE_COST = exports.HILLTOP_STATUE_CULTURE = exports.HILLTOP_STATUE_COST = exports.GRAND_MUSEUM_CULTURE = exports.GRAND_MUSEUM_COST = exports.GRAND_GALLERY_CULTURE = exports.GRAND_GALLERY_COST = exports.MARBLE_TEMPLE_CULTURE = exports.MARBLE_TEMPLE_COST = exports.COURTHOUSE_CULTURE = exports.UNIVERSITY_CULTURE = exports.LIBRARY_CULTURE = exports.COLOSSEUM_CULTURE = exports.WONDER_CULTURE = exports.CATHEDRAL_CULTURE = exports.TEMPLE_CULTURE = exports.PALACE_CULTURE = exports.MONUMENT_PRIORITY = exports.MONUMENT_FROM_SIZE = exports.MONUMENT_CULTURE = exports.MONUMENT_COST = exports.INFLUENCE_WORKABLE = exports.INFLUENCE_YIELD = exports.INFLUENCE_WATER = exports.INFLUENCE_DISTANCE = exports.MAXIMUM_DISTANCE = exports.LATER_TILE_EXPONENT = exports.LATER_TILE_MULTIPLIER = exports.FIRST_TILE_CULTURE = void 0;
+exports.tileCost = exports.HILLTOP_STATUE_TILE_COST = exports.HILLTOP_STATUE_CULTURE = exports.HILLTOP_STATUE_COST = exports.GRAND_MUSEUM_CULTURE = exports.GRAND_MUSEUM_COST = exports.GRAND_GALLERY_CULTURE = exports.GRAND_GALLERY_COST = exports.MARBLE_TEMPLE_CULTURE = exports.MARBLE_TEMPLE_COST = exports.COURTHOUSE_CULTURE = exports.UNIVERSITY_CULTURE = exports.LIBRARY_CULTURE = exports.COLOSSEUM_CULTURE = exports.WONDER_CULTURE = exports.CATHEDRAL_CULTURE = exports.TEMPLE_CULTURE = exports.PALACE_CULTURE = exports.MONUMENT_PRIORITY = exports.MONUMENT_FROM_SIZE = exports.MONUMENT_CULTURE = exports.MONUMENT_COST = exports.MAXIMUM_DISTANCE = exports.LATER_TILE_EXPONENT = exports.LATER_TILE_MULTIPLIER = exports.FIRST_TILE_CULTURE = void 0;
 /** The culture a city's first tile bought by culture costs: `CULTURE_COST_FIRST_PLOT`. */
 exports.FIRST_TILE_CULTURE = 15;
 /** Each later tile costs more, as `CULTURE_COST_LATER_PLOT_MULTIPLIER` and `_EXPONENT` have it. */
@@ -14,14 +14,12 @@ exports.LATER_TILE_EXPONENT = 1.1;
  *  where the city's land ends.
  */
 exports.MAXIMUM_DISTANCE = 3;
-/**
- * How a city chooses its next tile, the cheapest first, as `PLOT_INFLUENCE_*` have it: further away costs more, water
- *  more, and each of the tile's yields to the city's player less. A tile the city can work costs less than one beyond.
+/*
+ * How a city chooses its next tile isn't Civilization V's plot influence (`PLOT_INFLUENCE_*`), which weighs distance
+ *  first, so a city took plains towards its neighbours before a richer ocean tile: a deliberate departure, as I asked
+ *  for. It takes the tile worth most to it (`BorderTileValue`: the yield it would get from working it, nothing for a
+ *  tile it couldn't work, and whatever a rule set adds), then land before water, then the nearer, then by where it is (`byValue` in `lib/borders.ts`).
  */
-exports.INFLUENCE_DISTANCE = 100;
-exports.INFLUENCE_WATER = 25;
-exports.INFLUENCE_YIELD = -10;
-exports.INFLUENCE_WORKABLE = -50;
 /** The Monument: a city's first culture of its own. Civilization V's costs 40 and gives 2. */
 exports.MONUMENT_COST = 30;
 exports.MONUMENT_CULTURE = 2;

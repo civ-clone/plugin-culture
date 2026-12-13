@@ -10,7 +10,14 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   also makes its player's tiles a third cheaper. Each has its picture in the pixel-art packs. In Civ1's sets the computer
   players don't build them while a person plays, as they build none of Civ1's own (they're given Civ1's instead).
 - Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: 15 culture for
-  the first, and more for each after it (`15 + (10n)^1.1`).
+  the first, and more for each after it (`15 + (10n)^1.1`). It takes the tile worth most to it, the yield it would get
+  from working it, with what its buildings, beliefs and specials add (nothing for a tile past those it could work); of
+  tiles worth the same, land before water, then
+  the nearer. That isn't Civilization V's plot influence, which weighs distance first: I wanted a city to take the
+  ocean tile it would work before plains towards its neighbours. What a tile is worth is the sum of the
+  `BorderTileValue` rules (`@civ-clone/culture/Rules/BorderTileValue`, `[City, Tile] => number`): the add-on gives the
+  yield, and a rule set can add what else a tile would bring its civilization in the same units, such as a luxury's
+  happiness or a strategic resource's units, without changing how the tile is chosen.
 - A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
 - Workers working of their own accord, the computer players' and a player's own on Automate, only irrigate, mine,
   clear, plant or clean up pollution on tiles their player holds. Roads and railroads they build wherever connections

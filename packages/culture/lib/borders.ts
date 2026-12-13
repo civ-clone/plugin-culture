@@ -1,10 +1,5 @@
-import {
-  INFLUENCE_DISTANCE,
-  INFLUENCE_WATER,
-  INFLUENCE_WORKABLE,
-  INFLUENCE_YIELD,
-  MAXIMUM_DISTANCE,
-} from '../numbers';
+import BorderTileValue from '../Rules/BorderTileValue';
+import { MAXIMUM_DISTANCE } from '../numbers';
 import City from '@civ-clone/core-city/City';
 import Player from '@civ-clone/core-player/Player';
 import Game from '@civ-clone/core-game/Game';
@@ -35,21 +30,58 @@ export const claimable = (game: Game, city: City, tile: Tile): boolean => {
   return worked === null || worked.city().player() === city.player();
 };
 
-/** What `city` makes of `tile`, as it chooses which to hold next: lower is better. */
-const influence = (game: Game, city: City, tile: Tile): number =>
-  city.tile().distanceFrom(tile) * INFLUENCE_DISTANCE +
-  (tile.isWater() ? INFLUENCE_WATER : 0) +
-  INFLUENCE_YIELD *
-    tile
-      .yields(city.player())
-      .reduce((total, tileYield) => total + tileYield.value(), 0) +
-  (city.tiles().includes(tile) ? INFLUENCE_WORKABLE : 0);
+/**
+ * What `tile` is worth to `city`: the `BorderTileValue` rules' values, summed. The add-on's own is the yield the city
+ *  would get from working it.
+ */
+export const tileValue = (game: Game, city: City, tile: Tile): number =>
+  game.rules
+    .process(BorderTileValue, city, tile)
+    .reduce(
+      (total: number, value: unknown): number =>
+        typeof value === 'number' && Number.isFinite(value)
+          ? total + value
+          : total,
+      0
+    );
 
 /**
- * The tile `city` would hold next: of those beside its territory that it could hold, the one it makes most of, and
- *  of those alike, the first by where it is. `null` when there is none.
+ * The yield `city` would get from working `tile`, whatever its kinds: the add-on's own `BorderTileValue`. Nothing for a
+ *  tile the city can't work, one beyond its own tiles (`City#tiles`), as Civ1's and Civ2's cities can't work the
+ *  ring past their fat cross: another rule can still give such a tile worth, for a resource, say.
  */
-export const nextTile = (game: Game, city: City): Tile | null => {
+export const yieldValue = (city: City, tile: Tile): number =>
+  city.tiles()?.includes(tile) === true
+    ? city
+        .tileYields(tile)
+        .reduce((total, tileYield) => total + tileYield.value(), 0)
+    : 0;
+
+/**
+ * `tiles` in the order `city` would take them, best first: worth most to the city (`tileValue`);
+ *  of those alike, land before water; then nearer the city; then by where it is, `y` then `x`. Not Civilization V's
+ *  plot influence, which weighs distance first: a city takes what it would work, as I asked for it.
+ */
+export const byValue = (game: Game, city: City, tiles: Tile[]): Tile[] =>
+  tiles
+    .map((tile) => ({
+      tile,
+      value: tileValue(game, city, tile),
+      water: tile.isWater() ? 1 : 0,
+      distance: city.tile().distanceFrom(tile),
+    }))
+    .sort(
+      (a, b) =>
+        b.value - a.value ||
+        a.water - b.water ||
+        a.distance - b.distance ||
+        a.tile.y() - b.tile.y() ||
+        a.tile.x() - b.tile.x()
+    )
+    .map(({ tile }) => tile);
+
+/** The tiles beside `city`'s territory that it could hold, each once. */
+export const frontier = (game: Game, city: City): Tile[] => {
   const held = game.extension(tileOwners).tilesOf(city),
     seen = new Set<Tile>(held),
     candidates: Tile[] = [];
@@ -68,15 +100,15 @@ export const nextTile = (game: Game, city: City): Tile | null => {
     })
   );
 
-  return (
-    candidates
-      .map((tile) => ({ tile, cost: influence(game, city, tile) }))
-      .sort(
-        (a, b) =>
-          a.cost - b.cost || a.tile.y() - b.tile.y() || a.tile.x() - b.tile.x()
-      )[0]?.tile ?? null
-  );
+  return candidates;
 };
+
+/**
+ * The tile `city` would hold next: of those beside its territory that it could hold, the best (`byValue`). `null` when
+ *  there is none.
+ */
+export const nextTile = (game: Game, city: City): Tile | null =>
+  byValue(game, city, frontier(game, city))[0] ?? null;
 
 /**
  * `city` holds its own tile, taken from whoever held it, and those beside it that it could hold: as it is founded,
