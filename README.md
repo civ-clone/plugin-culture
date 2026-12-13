@@ -13,7 +13,7 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   the first, and more for each after it (`15 + (10n)^1.1`). It takes the tile worth most to it, the yield it would get
   from working it, with what its buildings, beliefs and specials add; of tiles worth the same, land before water, then
   the nearer. That isn't Civilization V's plot influence, which weighs distance first: I wanted a city to take the
-  ocean square it would work before plains towards its neighbours. What a tile is worth is the sum of the
+  ocean tile it would work before plains towards its neighbours. What a tile is worth is the sum of the
   `BorderTileValue` rules (`@civ-clone/culture/Rules/BorderTileValue`, `[City, Tile] => number`): the add-on gives the
   yield, and a rule set can add what else a tile would bring its civilization in the same units, such as a luxury's
   happiness or a strategic resource's units, without changing how the tile is chosen.

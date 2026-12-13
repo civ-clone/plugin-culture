@@ -17,7 +17,7 @@ export const MAXIMUM_DISTANCE = 3;
 
 /*
  * How a city chooses its next tile isn't Civilization V's plot influence (`PLOT_INFLUENCE_*`), which weighs distance
- *  first, so a city took plains towards its neighbours before a richer ocean square: a deliberate departure, as I asked
+ *  first, so a city took plains towards its neighbours before a richer ocean tile: a deliberate departure, as I asked
  *  for. It takes the tile worth most to it (`BorderTileValue`: the yield it would get from working it, and whatever a
  *  rule set adds), then land before water, then the nearer, then by where it is (`byValue` in `lib/borders.ts`).
  */
