@@ -9,10 +9,6 @@ const stood = new Map<string, string>([
       require.resolve('./ConfirmationWindow'),
     ],
     [
-      '@civ-clone/ui-city/components/lib/cityMapTiles',
-      require.resolve('./cityMapTiles'),
-    ],
-    [
       '@civ-clone/ui-worker-client/contributions',
       require.resolve('./contributions'),
     ],

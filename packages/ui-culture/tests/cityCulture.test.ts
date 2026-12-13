@@ -4,7 +4,6 @@ import type { Element } from './lib/document';
 import { cityCultureSection } from '../CityCulture';
 import { expect } from 'chai';
 import i18next from 'i18next';
-import { pointed } from './lib/cityMapTiles';
 
 // A city of the player's with two ocean tiles to buy, as the worker sends it with Culture's data.
 const city = {
@@ -31,7 +30,7 @@ const city = {
   },
 } as never;
 
-describe("ui-culture: the city section's tiles to buy", (): void => {
+describe('ui-culture: the city section, where the city could buy a tile', (): void => {
   before(async (): Promise<void> => {
     // Once for every test file: a second init would drop the translations the first loaded.
     if (!i18next.isInitialized) {
@@ -40,46 +39,94 @@ describe("ui-culture: the city section's tiles to buy", (): void => {
     await import('../translations/en');
   });
 
-  const buttons = () =>
-    (
-      cityCultureSection.render(city, {
-        readOnly: false,
+  const rendered = (shown: object, readOnly = false) =>
+    cityCultureSection.render(
+      shown as never,
+      {
+        readOnly,
         transport: {},
-      } as never) as unknown as Element
-    ).all('button');
+      } as never
+    ) as unknown as Element;
 
-  it('should name each tile by where it is, so two of one terrain can be told apart', (): void => {
-    expect(
-      buttons().map((button) =>
-        button.children.map(({ textContent }) => textContent)
-      )
-    ).to.eql([
-      ['Ocean tile at 5, 7 for 50 gold'],
-      ['Ocean tile at 6, 7 for 55 gold'],
-    ]);
+  it('should list no tiles to buy, as the city map marks them', (): void => {
+    expect(rendered(city).all('button')).to.eql([]);
+    expect(rendered(city).all('ul')).to.eql([]);
   });
 
-  it("should keep each button's words in one label, so the gold's icon stays beside them", (): void => {
+  it('should say choosing a tile marked on the map buys it, from the least one costs', (): void => {
     expect(
-      buttons().map((button) => [
-        button.children.length,
-        button.children[0]?.className,
-      ])
+      rendered(city)
+        .all('p')
+        .map(({ textContent }) => textContent)
     ).to.eql([
-      [1, 'btn-label'],
-      [1, 'btn-label'],
+      'Holds 0 tiles',
+      'Next tile: 0 of 15 [Culture]culture',
+      'Choose a tile marked with its price on the map to buy it, from 50 [Gold]gold.',
     ]);
+    expect(rendered(city).all('p')[2]!.className).to.equal(
+      'city-culture-buy-hint'
+    );
   });
 
-  it('should point out the tile on the city map while the pointer or the keyboard is on its button', (): void => {
-    const [, second] = buttons();
+  it("should price from the tiles the map marks, not one the player doesn't know", (): void => {
+    const unseen = {
+      ...(city as object),
+      player: {
+        ...(city as any).player,
+        world: {
+          tiles: [
+            { x: 4, y: 7, terrain: { _: 'Unknown' } },
+            ...(city as any).player.world.tiles,
+          ],
+        },
+      },
+      culture: {
+        ...(city as any).culture,
+        purchases: [
+          { x: 4, y: 7, cost: 20 },
+          { x: 3, y: 7, cost: 30 },
+          ...(city as any).culture.purchases,
+        ],
+      },
+    };
+    const nothingShown = {
+      ...unseen,
+      culture: {
+        ...(unseen as any).culture,
+        purchases: [
+          { x: 4, y: 7, cost: 20 },
+          { x: 3, y: 7, cost: 30 },
+        ],
+      },
+    };
 
-    pointed.length = 0;
-    second!.fire('mouseenter');
-    second!.fire('mouseleave');
-    second!.fire('focus');
-    second!.fire('blur');
+    expect(rendered(unseen).all('p')[2]!.textContent).to.equal(
+      'Choose a tile marked with its price on the map to buy it, from 50 [Gold]gold.'
+    );
+    expect(rendered(nothingShown).all('p').length).to.equal(2);
+  });
 
-    expect(pointed).to.eql([{ x: 6, y: 7 }, null, { x: 6, y: 7 }, null]);
+  it("should say how much gold the player has where it's less than any tile costs", (): void => {
+    const poor = {
+      ...(city as object),
+      player: {
+        ...(city as any).player,
+        treasuries: [{ yield: { _: 'Gold' }, value: 30 }],
+      },
+    };
+
+    expect(rendered(poor).all('p')[2]!.textContent).to.equal(
+      'Choose a tile marked with its price on the map to buy it, from 50 [Gold]gold; you have 30.'
+    );
+  });
+
+  it('should say nothing of buying where the city can buy nothing, or the screen only shows it', (): void => {
+    const none = {
+      ...(city as object),
+      culture: { ...(city as any).culture, purchases: [] },
+    };
+
+    expect(rendered(none).all('p').length).to.equal(2);
+    expect(rendered(city, true).all('p').length).to.equal(2);
   });
 });
