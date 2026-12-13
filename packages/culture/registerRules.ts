@@ -176,13 +176,25 @@ export const register = (game: Game): void => {
     new Captured(
       'culture:city/captured/territory',
       new High(),
-      new Effect((): void => releaseHeldTiles())
+      new Effect((city: City): void => {
+        releaseHeldTiles();
+        // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
+        if (!city.destroyed()) {
+          reveal(game, city.player(), owners.tilesOf(city));
+        }
+      })
     ),
     // And so does one that changes hands otherwise, in a civil war.
     new Transferred(
       'culture:city/transferred/territory',
       new High(),
-      new Effect((): void => releaseHeldTiles())
+      new Effect((city: City): void => {
+        releaseHeldTiles();
+        // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
+        if (!city.destroyed()) {
+          reveal(game, city.player(), owners.tilesOf(city));
+        }
+      })
     ),
     // At the start of each of their turns, each of a player's cities buys a tile with its culture, if it has enough.
     new TurnStart(
