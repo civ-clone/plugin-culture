@@ -1,7 +1,7 @@
 {
   "name": "@civ-clone/ui-culture",
   "version": "0.1.0",
-  "description": "What civ-clone's renderer shows of Culture: culture in the city screen, its icon, the Monument on the 3D map, other players' borders as last seen, and Civilopedia pages.",
+  "description": "What civ-clone's renderer shows of Culture: culture in the city screen, its icon, the Monument on the 3D map, other players' borders as last seen, who holds a square in its tooltip, and Civilopedia pages.",
   "repository": "git@github.com:civ-clone/plugin-culture.git",
   "author": "dom111 <dom111@users.noreply.github.com>",
   "license": "MIT",
@@ -32,6 +32,7 @@
     "@civ-clone/ui-assets": "*",
     "@civ-clone/ui-city": "*",
     "@civ-clone/ui-client": "*",
+    "@civ-clone/ui-hud": "*",
     "@civ-clone/ui-map": "*",
     "@civ-clone/ui-platform": "*",
     "@civ-clone/ui-protocol": "*",
