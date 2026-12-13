@@ -1,21 +1,63 @@
 import City from '@civ-clone/core-city/City';
+import { DataObject } from '@civ-clone/core-data-object/DataObject';
+import { EntityRegistry } from '@civ-clone/core-registry/EntityRegistry';
 import Game from '@civ-clone/core-game/Game';
+import Specialist from '@civ-clone/core-city/Specialist';
 import Tile from '@civ-clone/core-world/Tile';
 /**
- * Whether `city` has a tile free that one of its citizens could work: asked before its borders take in a tile, so a
- *  city that had none, and made specialists for want of one, puts one back to work on it (`workClaimed`).
+ * The specialists a city's rules made of its citizens because Culture's borders left them no tile (plugin-culture#9):
+ *  those made as a tile they worked stopped being their player's, or as the city grew with tiles round it its player
+ *  doesn't hold. Kept by the specialist, not counted, so one a player has since changed, or put to work, is theirs.
  */
-export declare const hasFreeTile: (game: Game, city: City) => boolean;
+export declare class ForcedSpecialists extends DataObject {
+  private _city;
+  private _specialists;
+  constructor(city: City, specialists?: Specialist[]);
+  add(...specialists: Specialist[]): void;
+  city(): City;
+  remove(specialist: Specialist): void;
+  specialists(): Specialist[];
+}
+export declare class ForcedSpecialistsRegistry extends EntityRegistry<ForcedSpecialists> {
+  private _byCity;
+  constructor();
+  /** The city's, if Culture has forced any of its citizens to be specialists. */
+  getByCity(city: City): ForcedSpecialists | null;
+  register(...entries: ForcedSpecialists[]): void;
+  unregister(...entries: ForcedSpecialists[]): void;
+}
+/** The specialists Culture has forced in each city, saved with the game. */
+export declare const forcedSpecialists: import('@civ-clone/core-game/Extension').Extension<ForcedSpecialistsRegistry>;
 /**
- * `city` has just come to hold `tile`. If it had no tile free before (`hadFreeTile`, from `hasFreeTile`), a citizen of
- *  it made a specialist of the default kind (an Entertainer, in Civ1) for want of a tile goes to work it, as a city
- *  that grows puts its new citizen to work (plugin-culture#9). A city that had a tile free kept its specialists by
- *  choice, so they're left as they are; so are specialists of any other kind.
+ * Keeps the specialists `city` has now that it didn't have `before` as Culture's doing: made of citizens its rules
+ *  found no tile for, as Culture took one from them or kept one from them.
  */
-export declare const workClaimed: (
+export declare const recordForced: (
   game: Game,
   city: City,
-  tile: Tile,
-  hadFreeTile: boolean
+  before: Specialist[]
 ) => void;
+/**
+ * Runs `reassign`, the city's rules choosing what its citizens work once Culture has taken a tile from them, and keeps
+ *  any specialist it made of them as Culture's doing.
+ */
+export declare const forcing: (
+  game: Game,
+  city: City,
+  reassign: () => void
+) => void;
+/**
+ * Whether one of `city`'s tiles is kept from it by Culture alone: on its player's map, worked by no city, but not held
+ *  by its player. A specialist made as the city grows while it has one is made for want of a tile its borders don't
+ *  cover.
+ */
+export declare const wantsTile: (game: Game, city: City) => boolean;
+/**
+ * `city` has just come to hold `tile`. If Culture's borders forced any of its citizens to be specialists (`forcing`),
+ *  one of them goes to work it, as a city that grows puts its new citizen to work (plugin-culture#9). Specialists a
+ *  player chose, or has changed since, are left as they are.
+ */
+export declare const workClaimed: (game: Game, city: City, tile: Tile) => void;
+/** A city gone has no specialists for Culture to put back to work. */
+export declare const forgetForced: (game: Game, city: City) => void;
 export default workClaimed;

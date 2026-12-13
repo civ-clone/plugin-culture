@@ -85,6 +85,7 @@ const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 const purchases_1 = require("./lib/purchases");
 const BuyTile_1 = __importDefault(require("./PlayerActions/BuyTile"));
 const specialists_1 = require("./lib/specialists");
+const Grow_1 = __importDefault(require("@civ-clone/core-city-growth/Rules/Grow"));
 const purchaseLog_1 = require("./lib/purchaseLog");
 const BuyTileStrategy_1 = __importDefault(require("./Strategies/BuyTileStrategy"));
 const Action_1 = __importDefault(require("@civ-clone/core-player/Rules/Action"));
@@ -124,14 +125,17 @@ const register = (game) => {
     })), 
     // Every tile worked by a city whose player doesn't hold it, other than a city's own, stops being worked, and its
     //  city chooses another, as one a rival's unit stands on does: a city works only its player's territory, as in
-    //  Civilization V.
+    //  Civilization V. A citizen its rules make a specialist instead, for want of a tile, is Culture's doing, to be put
+    //  back to work when its borders take in a tile (`workClaimed`).
     releaseHeldTiles = () => game.workedTiles
         .entries()
         .filter((workedTile) => workedTile.tile() !== workedTile.city().tile() &&
         owners.ownerOf(workedTile.tile()) !== workedTile.city().player())
         .forEach((workedTile) => {
         game.workedTiles.unregister(workedTile);
-        game.rules.process(TileReassigned_1.default, workedTile.city(), workedTile.tile());
+        (0, specialists_1.forcing)(game, workedTile.city(), () => {
+            game.rules.process(TileReassigned_1.default, workedTile.city(), workedTile.tile());
+        });
     }), 
     // A city that holds no tile holds its first: one founded before the game had territory, as one loaded from a save
     //  made before Culture was ticked would be, if a set could add it.
@@ -150,11 +154,10 @@ const register = (game) => {
         if (tile === null) {
             return;
         }
-        const hadFreeTile = (0, specialists_1.hasFreeTile)(game, city);
         store.spend(cost);
         owners.claim(tile, city);
         (0, borders_1.reveal)(game, city.player(), [tile]);
-        (0, specialists_1.workClaimed)(game, city, tile, hadFreeTile);
+        (0, specialists_1.workClaimed)(game, city, tile);
     }, 
     // A city holds its first tiles, and opens any hut on them.
     foundCity = (city) => {
@@ -164,18 +167,20 @@ const register = (game) => {
     }, 
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
     canGrow = new Map(), 
+    // Each growing city's specialists before its rules place its new citizen.
+    growing = new Map(), 
     // A city buys a tile with gold: its player sees it, and a hut on it opens for them. One it can't buy (its price
     //  has changed since the player was shown it, or their gold has gone) is told (`culture:tile-not-bought`).
     buy = (city, tile, cost) => {
         var _a, _b;
-        const before = (_b = (_a = (0, purchases_1.goldTreasury)(game, city.player())) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0, hadFreeTile = (0, specialists_1.hasFreeTile)(game, city);
+        const before = (_b = (_a = (0, purchases_1.goldTreasury)(game, city.player())) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0;
         // What the purchase took, before a hut on the tile gives any gold back.
         let spent = 0;
         const paid = (0, purchases_1.buyTile)(game, city, tile, cost, (city, tile) => {
             var _a, _b;
             spent = before - ((_b = (_a = (0, purchases_1.goldTreasury)(game, city.player())) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0);
             (0, borders_1.reveal)(game, city.player(), [tile]);
-            (0, specialists_1.workClaimed)(game, city, tile, hadFreeTile);
+            (0, specialists_1.workClaimed)(game, city, tile);
             (0, huts_1.openHuts)(game, city, [tile], isBarbarian_1.default);
         });
         if (paid === null) {
@@ -194,7 +199,7 @@ const register = (game) => {
                 .getBy('player', city.player())
                 .some((research) => research.completed(target)))))),
         ], ...exports.requiresAdvance);
-    game.classes.register(Monument_1.default, purchases_1.TilesBought, ...exports.cultureWonders);
+    game.classes.register(Monument_1.default, purchases_1.TilesBought, specialists_1.ForcedSpecialists, ...exports.cultureWonders);
     game.rules.register(
     // What a tile is worth to a city, as it chooses which to hold or buy: the yield it would get from working it.
     new BorderTileValue_1.default('culture:border/value/yield', new Effect_1.default((city, tile) => (0, borders_1.yieldValue)(city, tile))), 
@@ -214,10 +219,23 @@ const register = (game) => {
         (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
         (0, huts_1.openHuts)(game, city, owners.tilesOf(city), isBarbarian_1.default);
     })), 
+    // A city that grows while tiles round it are kept from it by Culture alone, and whose rules make its new citizen a
+    //  specialist, has had one forced on it by Culture too: first, what it had before the set's rules place the
+    //  citizen, and last, what they made.
+    new Grow_1.default('culture:city/grow/before', new Priorities_1.High(), new Effect_1.default((cityGrowth) => {
+        growing.set(cityGrowth.city(), game.specialists.getByCity(cityGrowth.city()));
+    })), new Grow_1.default('culture:city/grow/forced-specialists', new Priorities_1.Low(), new Effect_1.default((cityGrowth) => {
+        const city = cityGrowth.city(), before = growing.get(city);
+        growing.delete(city);
+        if (before !== undefined && (0, specialists_1.wantsTile)(game, city)) {
+            (0, specialists_1.recordForced)(game, city, before);
+        }
+    })), 
     // A city gone holds nothing.
     new Destroyed_1.default('culture:city/destroyed/territory', new Effect_1.default((city) => {
         owners.releaseCity(city);
         canGrow.delete(city);
+        (0, specialists_1.forgetForced)(game, city);
     })), 
     // A city taken takes its tiles to its new player: the old player's cities stop working them, and it stops working
     //  any of theirs. First, before a set's rules give its citizens tiles to work, so they can take the ones freed.
@@ -314,10 +332,14 @@ const register = (game) => {
     // A game loaded from a save (the engine's `game:loaded`, after its state is back and before anyone moves) is put
     //  right at once, not at its next turn's start, as a load doesn't start one: a save from before Culture had a rule
     //  has its cities' territory, its players' maps of what they hold, and no city working a tile its player doesn't
-    //  hold (plugin-culture#9, #20). A save made with all of these does nothing here.
+    //  hold (plugin-culture#9, #20). A save made with all of these does nothing here. A hut its cities' new territory
+    //  takes in opens at its player's next turn start, as one in a save from before huts opened does, not during the
+    //  load.
     game.engine.on('game:loaded', () => {
         const cities = game.cities.entries().filter((city) => !city.destroyed());
-        cities.forEach((city) => ensureFounded(city));
+        cities
+            .filter((city) => owners.tilesOf(city).length === 0)
+            .forEach((city) => (0, borders_1.found)(game, city));
         cities.forEach((city) => (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city)));
         releaseHeldTiles();
     });
