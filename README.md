@@ -12,6 +12,9 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
 - Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: 15 culture for
   the first, and more for each after it (`15 + (10n)^1.1`).
 - A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
+- Workers working of their own accord, the computer players' and a player's own on Automate, only irrigate, mine,
+  clear, plant or clean up pollution on tiles their player holds. Roads and railroads they build wherever connections
+  need them. A player's own orders are unrestricted.
 - No city is founded on a tile another player holds: not by Settlers, nor a hut's tribe, and the computer players don't
   aim for one.
 - A treaty partner's land is every tile they hold: units at peace keep out, or break the treaty as each set says, and a

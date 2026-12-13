@@ -15,6 +15,7 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { extensionNamed } from '@civ-clone/core-game/Extension';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
+import Unit from '@civ-clone/core-unit/Unit';
 import pluginSets from 'web-renderer/src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
@@ -88,6 +89,52 @@ for (const [method, what] of [
     aiFailures.push(
       `${what} ${item ? typeNameOf(item.constructor as never) : action?.id?.()}`
     );
+
+    return original.call(this, action, ...rest);
+  };
+}
+
+// Terrain work the computer players' workers set about (every unit is a computer player's, or on Automate, here), by
+//  whether its player held the tile (plugin-culture#26): roads and railroads apart, which may go anywhere.
+const ROUTE_ACTIONS = ['BuildRailroad', 'BuildRoad'],
+  automatedWork = { outside: 0, routesOutside: 0, inside: 0 },
+  holderOf = (tile: unknown): unknown => {
+    const handle = extensionNamed('core-territory:owners');
+
+    return handle === null
+      ? undefined
+      : (defaultGame.extension(handle) as any).ownerOf(tile);
+  };
+
+{
+  const original = (Unit.prototype as any).action;
+
+  (Unit.prototype as any).action = function (
+    this: any,
+    action: any,
+    ...rest: unknown[]
+  ) {
+    const name = typeNameOf(action?.constructor as never) ?? '';
+
+    // Terrain work: building an improvement, or clearing, planting, cleaning up or transforming a tile.
+    if (
+      /^(Build|Clean|Clear|Plant|Transform)/.test(name) &&
+      name !== 'BuildCity'
+    ) {
+      const tile = action.to?.() ?? this.tile(),
+        holder = holderOf(tile);
+
+      // Only in a game with territory.
+      if (holder !== undefined) {
+        if (holder === this.player()) {
+          automatedWork.inside++;
+        } else if (ROUTE_ACTIONS.includes(name)) {
+          automatedWork.routesOutside++;
+        } else {
+          automatedWork.outside++;
+        }
+      }
+    }
 
     return original.call(this, action, ...rest);
   };
@@ -263,6 +310,8 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       }).length,
       // The huts cities' borders took in, by outcome, and those still standing on a tile someone holds.
       hutsClaimed: { ...hutsClaimed },
+      // Terrain work automated workers set about, inside their player's borders and outside it (plugin-culture#26).
+      automatedWork: { ...automatedWork },
       contactsByTerritory: contacts.territory,
       // Tiles held by a player who has never seen them: a square its borders take in is on its map (plugin-culture#14).
       unseenHeld: owners.filter((owner: any) => {

@@ -319,6 +319,25 @@ checks.push([
   true,
 ]);
 
+// Automated workers' terrain work outside their player's borders, roads and railroads apart (plugin-culture#26), in
+//  every game played with it ticked, and the work they did inside, so that the check can't pass by their doing none.
+const automated = [
+  culture,
+  loaded.later,
+  ...others.map(([, result]) => result.culture),
+]
+  .concat(together === null ? [] : [together.culture])
+  .map((result) => result.automatedWork ?? { outside: 0, inside: 0 });
+
+checks.push([
+  "automated workers do no work but roads and railroads outside their player's borders, and some inside",
+  [
+    automated.reduce((sum, work) => sum + work.outside, 0),
+    automated.reduce((sum, work) => sum + work.inside, 0) > 0,
+  ],
+  [0, true],
+]);
+
 checks.push([
   'every square a player holds is on its map, after playing and after a load',
   [
@@ -407,6 +426,11 @@ const tilesHeld = Object.values(culture.territory).reduce(
   0
 );
 
+process.stdout.write(
+  `\nAutomated terrain work (inside, outside, roads and railroads outside), by game: ${automated
+    .map((work) => `${work.inside}/${work.outside}/${work.routesOutside ?? 0}`)
+    .join(', ')}\n`
+);
 process.stdout.write(
   `\nHuts opened by borders: ${hutsClaimed} (${JSON.stringify(
     culture.hutsClaimed

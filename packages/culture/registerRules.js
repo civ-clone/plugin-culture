@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.canGrow = exports.requiresAdvance = exports.cultureWonders = void 0;
+exports.register = exports.canGrow = exports.requiresAdvance = exports.cultureWonders = exports.ROUTE_JOBS = void 0;
 const numbers_1 = require("./numbers");
 const borders_1 = require("./lib/borders");
 const huts_1 = require("./lib/huts");
@@ -25,6 +25,7 @@ const cost_1 = require("./lib/cost");
 const BuildPriority_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildPriority"));
 const CanBeWorked_1 = __importDefault(require("@civ-clone/core-city/Rules/CanBeWorked"));
 const CanFoundCity_1 = __importDefault(require("@civ-clone/core-city/Rules/CanFoundCity"));
+const TerrainWorkSite_1 = __importDefault(require("@civ-clone/base-strategy-terrain-work/Rules/TerrainWorkSite"));
 const Captured_1 = __importDefault(require("@civ-clone/core-city/Rules/Captured"));
 const Cathedral_1 = __importDefault(require("@civ-clone/base-city-improvement-cathedral/Cathedral"));
 const Created_1 = __importDefault(require("@civ-clone/core-city/Rules/Created"));
@@ -53,6 +54,8 @@ const wonders = [
     [Wonders_1.GrandMuseum, numbers_1.GRAND_MUSEUM_COST, numbers_1.GRAND_MUSEUM_CULTURE, Democracy_1.default],
     [Wonders_1.HilltopStatue, numbers_1.HILLTOP_STATUE_COST, numbers_1.HILLTOP_STATUE_CULTURE, Plastics_1.default],
 ];
+// The automated work that may lie outside a player's borders: roads and railroads, as connections need them.
+exports.ROUTE_JOBS = ['railroad', 'road'];
 exports.cultureWonders = wonders.map(([WonderType]) => WonderType);
 /** The advance each Wonder of culture needs, as `game.requirements` entries. */
 exports.requiresAdvance = (0, Requirement_1.table)('culture:city/build/requires-advance', 'requires', wonders.map(([WonderType, , , AdvanceType]) => [WonderType, AdvanceType]));
@@ -206,6 +209,10 @@ const register = (game) => {
         const holder = owners.ownerOf(tile);
         return holder === null || holder === player;
     })), 
+    // A worker working of its own accord (a computer player's, or a player's on Automate) works only tiles its player
+    //  holds (civ-clone/plugin-culture#26), apart from roads and railroads, which it builds wherever connections need
+    //  them. A player's own orders are unrestricted.
+    new TerrainWorkSite_1.default('culture:unit/terrain-work-site/territory', new Effect_1.default((tile, player, job) => exports.ROUTE_JOBS.includes(job) || owners.ownerOf(tile) === player)), 
     // The Monument: any city can build it.
     ...(0, BuildCost_1.buildCost)(Monument_1.default, numbers_1.MONUMENT_COST, 'culture:city/build-cost'), 
     // The Wonders of culture: what each costs. Each is offered once its player knows its advance (`requiresAdvance`),
