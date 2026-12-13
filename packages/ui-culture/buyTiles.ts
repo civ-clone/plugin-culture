@@ -44,6 +44,26 @@ const cultureOf = (
 export const purchasesOf = (city: City): TilePurchase[] =>
   cultureOf(city)?.purchases ?? [];
 
+/**
+ * What `city` could buy with gold on the tiles its map shows, the best first: those its player's world has, terrain
+ *  and all, as the map draws only the tiles the player knows.
+ */
+export const shownPurchasesOf = (city: City): TilePurchase[] => {
+  const purchases = purchasesOf(city);
+
+  if (purchases.length === 0) {
+    return [];
+  }
+
+  const known = new Set(
+    (city.player.world.tiles ?? [])
+      .filter(({ terrain }) => terrain._ !== 'Unknown')
+      .map(({ x, y }) => `${x},${y}`)
+  );
+
+  return purchases.filter(({ x, y }) => known.has(`${x},${y}`));
+};
+
 /** The gold `city`'s player has. */
 export const goldOf = (city: City): number =>
   (

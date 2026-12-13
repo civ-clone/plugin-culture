@@ -53,7 +53,7 @@ describe('ui-culture: the city section, where the city could buy a tile', (): vo
     expect(rendered(city).all('ul')).to.eql([]);
   });
 
-  it('should say a click on a tile marked on the map buys it, from the least one costs', (): void => {
+  it('should say choosing a tile marked on the map buys it, from the least one costs', (): void => {
     expect(
       rendered(city)
         .all('p')
@@ -61,11 +61,49 @@ describe('ui-culture: the city section, where the city could buy a tile', (): vo
     ).to.eql([
       'Holds 0 tiles',
       'Next tile: 0 of 15 [Culture]culture',
-      'Click a tile marked with its price on the map to buy it, from 50 [Gold]gold.',
+      'Choose a tile marked with its price on the map to buy it, from 50 [Gold]gold.',
     ]);
     expect(rendered(city).all('p')[2]!.className).to.equal(
       'city-culture-buy-hint'
     );
+  });
+
+  it("should price from the tiles the map marks, not one the player doesn't know", (): void => {
+    const unseen = {
+      ...(city as object),
+      player: {
+        ...(city as any).player,
+        world: {
+          tiles: [
+            { x: 4, y: 7, terrain: { _: 'Unknown' } },
+            ...(city as any).player.world.tiles,
+          ],
+        },
+      },
+      culture: {
+        ...(city as any).culture,
+        purchases: [
+          { x: 4, y: 7, cost: 20 },
+          { x: 3, y: 7, cost: 30 },
+          ...(city as any).culture.purchases,
+        ],
+      },
+    };
+    const nothingShown = {
+      ...unseen,
+      culture: {
+        ...(unseen as any).culture,
+        purchases: [
+          { x: 4, y: 7, cost: 20 },
+          { x: 3, y: 7, cost: 30 },
+        ],
+      },
+    };
+
+    expect(rendered(unseen).all('p')[2]!.textContent).to.equal(
+      'Choose a tile marked with its price on the map to buy it, from 50 [Gold]gold.'
+    );
+    expect(rendered(nothingShown).all('p').length).to.equal(2);
   });
 
   it("should say how much gold the player has where it's less than any tile costs", (): void => {
@@ -78,7 +116,7 @@ describe('ui-culture: the city section, where the city could buy a tile', (): vo
     };
 
     expect(rendered(poor).all('p')[2]!.textContent).to.equal(
-      'Click a tile marked with its price on the map to buy it, from 50 [Gold]gold; you have 30.'
+      'Choose a tile marked with its price on the map to buy it, from 50 [Gold]gold; you have 30.'
     );
   });
 

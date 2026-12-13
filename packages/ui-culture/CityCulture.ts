@@ -1,5 +1,5 @@
 import { CitySection } from '@civ-clone/ui-city/components/lib/citySections';
-import { goldOf, purchasesOf } from './buyTiles';
+import { goldOf, shownPurchasesOf } from './buyTiles';
 import { t } from 'i18next';
 
 // As `@civ-clone/culture` sends it with each of the player's cities (`culture`).
@@ -22,7 +22,7 @@ const cultureOf = (city: object): CityCulture | null => {
 
 /**
  * The city screen's Culture section: how many tiles the city holds, and how much of its next tile's culture it has
- *  gathered, or that it has no tile left to grow into; then, where it could buy a tile with gold, that a click on one
+ *  gathered, or that it has no tile left to grow into; then, where it could buy a tile with gold, that choosing one
  *  marked with its price on the city's map buys it (civ-clone/web-renderer#1976), and the least one costs.
  */
 export const cityCultureSection: CitySection = {
@@ -56,9 +56,9 @@ export const cityCultureSection: CitySection = {
 
     section.append(held, next);
 
-    // Where the city could buy a tile: that a click on one marked on the map buys it, and the least one costs. Only
-    //  where the player can: a screen that only shows the city has no buttons on its map.
-    const purchases = purchasesOf(city);
+    // Where the city could buy a tile: that choosing one marked on the map buys it, and the least one marked costs.
+    //  Only where the player can: a screen that only shows the city has no buttons on its map.
+    const purchases = shownPurchasesOf(city);
 
     if (purchases.length > 0 && !context.readOnly) {
       const hint = document.createElement('p'),

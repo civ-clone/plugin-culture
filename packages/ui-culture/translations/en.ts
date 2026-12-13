@@ -63,10 +63,10 @@ i18next.addResources('en', 'default', {
   'City.culture.tileName': '{{- terrain}} tile at {{x, number}}, {{y, number}}',
   // In the city's Culture section, where it could buy a tile: how, and the least one costs; and the player's gold, where
   //  that's less.
-  'City.culture.buyHint': `Click a tile marked with its price on the map to buy it, from {{cost, number}} ${yieldMark(
+  'City.culture.buyHint': `Choose a tile marked with its price on the map to buy it, from {{cost, number}} ${yieldMark(
     'Gold'
   )}gold.`,
-  'City.culture.buyHintShort': `Click a tile marked with its price on the map to buy it, from {{cost, number}} ${yieldMark(
+  'City.culture.buyHintShort': `Choose a tile marked with its price on the map to buy it, from {{cost, number}} ${yieldMark(
     'Gold'
   )}gold; you have {{gold, number}}.`,
   'Civilopedia.name.Culture': 'Culture',

@@ -67,7 +67,7 @@ describe("ui-culture: the worker's purchase of a tile", (): void => {
     expect(patched[1]![1] === tile).to.equal(true);
   });
 
-  it("should send the city's list again when the tile isn't bought", async (): Promise<void> => {
+  it("should send the city's prices again when the tile isn't bought", async (): Promise<void> => {
     const handle = await handler(),
       { bought, patched, found, ctx } = setUp(false);
 
