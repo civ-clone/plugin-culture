@@ -20,7 +20,8 @@ import {
   UNIVERSITY_CULTURE,
   WONDER_CULTURE,
 } from './numbers';
-import { found, reveal, nextTile } from './lib/borders';
+import { found, reveal, nextTile, yieldValue } from './lib/borders';
+import BorderTileValue from './Rules/BorderTileValue';
 import { opening, openHuts, outcomes } from './lib/huts';
 import ActionPerformed from '@civ-clone/core-goody-hut/Rules/ActionPerformed';
 import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
@@ -237,6 +238,11 @@ export const register = (game: Game): void => {
   game.classes.register(Monument, ...cultureWonders);
 
   game.rules.register(
+    // What a tile is worth to a city, as it chooses which to hold or buy: the yield it would get from working it.
+    new BorderTileValue(
+      'culture:border/value/yield',
+      new Effect((city: City, tile: Tile): number => yieldValue(city, tile))
+    ),
     // A city holds its own tile and those beside it as it is founded: first, before a set's rules give its citizen a
     //  tile to work, which it may only take from the city's territory.
     new CityCreated(

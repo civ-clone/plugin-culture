@@ -15,14 +15,12 @@ export const LATER_TILE_EXPONENT = 1.1;
  */
 export const MAXIMUM_DISTANCE = 3;
 
-/**
- * How a city chooses its next tile, the cheapest first, as `PLOT_INFLUENCE_*` have it: further away costs more, water
- *  more, and each of the tile's yields to the city's player less. A tile the city can work costs less than one beyond.
+/*
+ * How a city chooses its next tile isn't Civilization V's plot influence (`PLOT_INFLUENCE_*`), which weighs distance
+ *  first, so a city took plains towards its neighbours before a richer ocean square: a deliberate departure, as I asked
+ *  for. It takes the tile worth most to it (`BorderTileValue`: the yield it would get from working it, and whatever a
+ *  rule set adds), then land before water, then the nearer, then by where it is (`byValue` in `lib/borders.ts`).
  */
-export const INFLUENCE_DISTANCE = 100;
-export const INFLUENCE_WATER = 25;
-export const INFLUENCE_YIELD = -10;
-export const INFLUENCE_WORKABLE = -50;
 
 /** The Monument: a city's first culture of its own. Civilization V's costs 40 and gives 2. */
 export const MONUMENT_COST = 30;
