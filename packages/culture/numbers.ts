@@ -42,7 +42,7 @@ export const TILE_GOLD_ROUNDING = 5;
 
 /**
  * A computer player buys a tile now and then (`BuyTileStrategy`): only one worth at least `AI_BUY_TILE_VALUE` to the
- *  city, or with a resource, and only while its gold is at least `AI_BUY_TILE_RESERVE` times the price, so it keeps at
+ *  city (`BorderTileValue`), and only while its gold is at least `AI_BUY_TILE_RESERVE` times the price, so it keeps at
  *  least as much again, with a chance of `AI_BUY_TILE_CHANCE` a city a turn. The harness's judgement, modest on purpose.
  */
 export const AI_BUY_TILE_VALUE = 3;

@@ -102,3 +102,24 @@ describe("ui-culture: the worker's purchase of a tile", (): void => {
     expect(patched).to.eql([['cities'], ['cities']]);
   });
 });
+
+describe("ui-culture: the notice of a tile that wasn't bought", (): void => {
+  it('should tell only the player whose city it was', async (): Promise<void> => {
+    await handler();
+
+    const [, notice] = (
+        contributed.get('@civ-clone/ui-culture').notifications as [
+          string,
+          (...args: unknown[]) => { key: string } | null
+        ][]
+      ).find(([event]) => event === 'culture:tile-not-bought')!,
+      player = {},
+      city = { player: () => player },
+      view = (owner: unknown) => ({
+        view: { owns: (candidate: unknown) => candidate === owner },
+      });
+
+    expect(notice(view(player), city)?.key).to.equal('Culture.tile-not-bought');
+    expect(notice(view({}), city)).to.equal(null);
+  });
+});

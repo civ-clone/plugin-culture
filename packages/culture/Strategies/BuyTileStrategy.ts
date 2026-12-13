@@ -1,9 +1,11 @@
 import {
+  ADDITIONAL_TILE_GOLD,
   AI_BUY_TILE_CHANCE,
   AI_BUY_TILE_RESERVE,
   AI_BUY_TILE_VALUE,
+  BASE_TILE_GOLD,
 } from '../numbers';
-import { goldTreasury, hasResource, tilePurchases } from '../lib/purchases';
+import { goldTreasury, seenPurchases, tilesBought } from '../lib/purchases';
 import BeforeTurn from '@civ-clone/core-strategy-ai-client/PlayerActions/BeforeTurn';
 import City from '@civ-clone/core-city/City';
 import Game from '@civ-clone/core-game/Game';
@@ -14,9 +16,11 @@ import Tile from '@civ-clone/core-world/Tile';
 import { tileValue } from '../lib/borders';
 
 /**
- * A computer player buys a tile now and then, before its turn: at most one a turn, in one of its cities chosen by
- *  chance (`AI_BUY_TILE_CHANCE` each), the best it could buy (as its borders would take them) that's worth
- *  `AI_BUY_TILE_VALUE` or has a resource, while its gold would cover `AI_BUY_TILE_RESERVE` times the price.
+ * A computer player buys a tile now and then, before its turn: at most one a turn, the best it could buy (as its
+ *  borders would take them) that's worth `AI_BUY_TILE_VALUE` to the city (`BorderTileValue`, so a resource counts as a
+ *  rule set says it's worth), while its gold is at least `AI_BUY_TILE_RESERVE` times the price; then by chance
+ *  (`AI_BUY_TILE_CHANCE` a city). The game's random numbers are drawn only for a city with such a tile, so a game in
+ *  which no one could buy plays as it would without the add-on's purchases.
  */
 export class BuyTileStrategy extends Strategy {
   private _buy: (city: City, tile: Tile, cost: number) => boolean;
@@ -45,21 +49,27 @@ export class BuyTileStrategy extends Strategy {
       return false;
     }
 
-    return game.cities.getByPlayer(player).some((city): boolean => {
-      // The chance first, so a city not asked costs no search.
-      if (game.rng() >= AI_BUY_TILE_CHANCE) {
-        return false;
-      }
+    const gold = treasury.value(),
+      // The least a tile could cost it now: none is priced below this.
+      cheapest =
+        BASE_TILE_GOLD +
+        ADDITIONAL_TILE_GOLD * game.extension(tilesBought).countFor(player);
 
-      const purchase = tilePurchases(game, city).find(
+    if (cheapest * AI_BUY_TILE_RESERVE > gold) {
+      return false;
+    }
+
+    return game.cities.getByPlayer(player).some((city): boolean => {
+      const purchase = seenPurchases(game, city).find(
         ({ tile, cost }) =>
-          cost * AI_BUY_TILE_RESERVE <= treasury.value() &&
-          (tileValue(game, city, tile) >= AI_BUY_TILE_VALUE ||
-            hasResource(game, tile))
+          cost * AI_BUY_TILE_RESERVE <= gold &&
+          tileValue(game, city, tile) >= AI_BUY_TILE_VALUE
       );
 
       return (
-        purchase !== undefined && this._buy(city, purchase.tile, purchase.cost)
+        purchase !== undefined &&
+        game.rng() < AI_BUY_TILE_CHANCE &&
+        this._buy(city, purchase.tile, purchase.cost)
       );
     });
   }

@@ -13,15 +13,22 @@ export type GoldPurchase = {
   spent: number;
 };
 
+// Only for a game the harness asks it of (`logPurchases`): kept in no other.
 const logs = new WeakMap<Game, GoldPurchase[]>();
 
-/** The tiles bought with gold in `game`, while it has run in this process, oldest first. */
-export const purchaseLog = (game: Game): GoldPurchase[] => {
-  const log = logs.get(game) ?? [];
-
-  logs.set(game, log);
-
-  return log;
+/** Keeps the tiles bought with gold in `game` from now on, for the harness to check. */
+export const logPurchases = (game: Game): void => {
+  if (!logs.has(game)) {
+    logs.set(game, []);
+  }
 };
+
+/** Notes a tile bought with gold, in a game whose purchases are kept. */
+export const recordPurchase = (game: Game, purchase: GoldPurchase): void => {
+  logs.get(game)?.push(purchase);
+};
+
+/** The tiles bought with gold in `game` since `logPurchases`, oldest first: none, if they weren't kept. */
+export const purchaseLog = (game: Game): GoldPurchase[] => logs.get(game) ?? [];
 
 export default purchaseLog;

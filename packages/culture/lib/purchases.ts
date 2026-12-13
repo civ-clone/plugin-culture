@@ -14,8 +14,8 @@ import Game from '@civ-clone/core-game/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import Player from '@civ-clone/core-player/Player';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
-import River from '@civ-clone/base-terrain-feature-river/River';
-import Shield from '@civ-clone/base-terrain-feature-shield/Shield';
+import TileResource from '../Rules/TileResource';
+import isResource from '@civ-clone/base-terrain-feature/lib/isResource';
 import Tile from '@civ-clone/core-world/Tile';
 import { defineExtension } from '@civ-clone/core-game/Extension';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
@@ -107,15 +107,19 @@ export const buyableTiles = (game: Game, city: City): Tile[] =>
   byValue(game, city, frontier(game, city));
 
 /**
- * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature, but a river, which
- *  Civilization V has as a feature of a tile's edge, or Civ1's grassland Shield, which isn't a resource there but a
- *  shield on every other grassland tile, by a pattern (the engine marks nothing else as a special).
+ * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a feature that's a resource
+ *  (`isResource`: anything but a watercourse, which Civilization V has as a feature of a tile's edge), unless a
+ *  `TileResource` rule says it isn't.
  */
 export const hasResource = (game: Game, tile: Tile): boolean =>
   game.terrainFeatures
     .getByTerrain(tile.terrain())
     .some(
-      (feature) => !(feature instanceof River || feature instanceof Shield)
+      (feature) =>
+        isResource(feature) &&
+        game.rules
+          .process(TileResource, tile, feature)
+          .every((answer: unknown) => answer !== false)
     );
 
 /**
@@ -197,7 +201,9 @@ export const buyTile = (
   cost: number | null = null,
   bought: (city: City, tile: Tile) => void = () => {}
 ): number | null => {
-  const purchase = tilePurchases(game, city).find(
+  // Of the tiles its player has seen only, as the page is told them: one never seen can't be bought, nor its price
+  //  learnt by trying.
+  const purchase = seenPurchases(game, city).find(
       (candidate) => candidate.tile === tile
     ),
     treasury = goldTreasury(game, city.player());

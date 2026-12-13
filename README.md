@@ -21,9 +21,12 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
 - A tile beside a city's borders, up to three tiles away, can be bought with gold from the city screen: click it on
   the city's map, which shows every tile the city could come to hold, or in the Culture section's list, and say yes.
   The price is Civilization V's (`CvPlayer::GetBuyPlotCost`, `CvCity::GetBuyPlotCost`): 50, 5 more for each tile the
-  player has bought, a third more for each tile further than the nearest the city could buy (less for a resource),
-  rounded down to 5. The Hilltop Statue's third off is culture's alone, as Cristo Redentor's is. Computer players buy
-  one now and then: a tile worth 3 or more to the city, or with a resource, while their gold is at least twice its price, so they keep at least as much again.
+  player has bought, a third more for each tile further than the nearest the city could buy (less for a resource:
+  any feature but a river, unless a rule set's `TileResource` rule says otherwise, as one would for Civ1's grassland
+  Shield), rounded down to 5. The Hilltop Statue's third off is culture's alone, as Cristo Redentor's is. Computer
+  players buy one now and then: a tile worth 3 or more to the city (as `BorderTileValue` says, so a resource counts
+  for what a rule set says it's worth), while their gold is at least twice its price, so they keep at least as much
+  again.
 - A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
 - Workers working of their own accord, the computer players' and a player's own on Automate, only irrigate, mine,
   clear, plant or clean up pollution on tiles their player holds. Roads and railroads they build wherever connections

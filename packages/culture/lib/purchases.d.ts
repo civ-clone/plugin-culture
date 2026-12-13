@@ -34,9 +34,9 @@ export declare const tilesBought: import('@civ-clone/core-game/Extension').Exten
  */
 export declare const buyableTiles: (game: Game, city: City) => Tile[];
 /**
- * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature, but a river, which
- *  Civilization V has as a feature of a tile's edge, or Civ1's grassland Shield, which isn't a resource there but a
- *  shield on every other grassland tile, by a pattern (the engine marks nothing else as a special).
+ * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a feature that's a resource
+ *  (`isResource`: anything but a watercourse, which Civilization V has as a feature of a tile's edge), unless a
+ *  `TileResource` rule says it isn't.
  */
 export declare const hasResource: (game: Game, tile: Tile) => boolean;
 /**

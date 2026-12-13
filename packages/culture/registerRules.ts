@@ -89,7 +89,7 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 import { TilesBought, buyTile, goldTreasury } from './lib/purchases';
 import BuyTile from './PlayerActions/BuyTile';
-import purchaseLog from './lib/purchaseLog';
+import { recordPurchase } from './lib/purchaseLog';
 import BuyTileStrategy from './Strategies/BuyTileStrategy';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import PlayerActionRule from '@civ-clone/core-player/Rules/Action';
@@ -229,7 +229,7 @@ export const register = (game: Game): void => {
         return false;
       }
 
-      purchaseLog(game).push({ city, tile, cost: paid, spent });
+      recordPurchase(game, { city, tile, cost: paid, spent });
 
       return true;
     };

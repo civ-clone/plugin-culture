@@ -21,13 +21,16 @@ import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { instance as rng } from '@civ-clone/core-random';
 import { MAXIMUM_DISTANCE } from '@civ-clone/culture/numbers';
-import purchaseLog from '@civ-clone/culture/lib/purchaseLog';
+import purchaseLog, { logPurchases } from '@civ-clone/culture/lib/purchaseLog';
 
 const [scenario, file] = process.argv.slice(2) as [string, string],
   TURNS = Number(process.env.CULTURE_TURNS ?? 100),
   SET = process.env.CULTURE_SET ?? pluginSets.default,
   ALSO = (process.env.CULTURE_ADD_ONS ?? '').split(',').filter(Boolean),
   SEED = Number(process.env.CULTURE_SEED ?? 1);
+
+// The tiles bought with gold, kept for the checks: the add-on keeps them only where asked.
+logPurchases(defaultGame);
 
 // Both random sources from the seed: the engine's, and `Math.random`, which some rules still read (mulberry32).
 rng.restore(SEED, 0);
@@ -400,9 +403,30 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       // Tiles bought with gold (civ-clone/web-renderer#1976): how many, how many further from their city than a tile
       //  can be held, how many whose gold spent wasn't their price, and the gold spent in all.
       goldPurchases: (() => {
-        const log = purchaseLog(defaultGame);
+        const log = purchaseLog(defaultGame),
+          // What the page is sent of every city's culture, its tiles to buy and their prices included, as at the end of
+          //  the game: how long one round of it takes, the fastest of five.
+          //  Read only here, in a game with the add-on: loading it registers its data, which a game without it hasn't.
+          // A game with the add-on, by its culture stores, which a game without it has none of.
+          { cityCulture } =
+            stores.length === 0
+              ? { cityCulture: () => null }
+              : (require('@civ-clone/culture/registerAdditionalData') as typeof import('@civ-clone/culture/registerAdditionalData')),
+          cities = defaultGame.cities.entries(),
+          rounds =
+            stores.length === 0
+              ? [0]
+              : [0, 1, 2, 3, 4].map(() => {
+                  const start = performance.now();
+
+                  cities.forEach((city) => cityCulture(city, defaultGame));
+
+                  return performance.now() - start;
+                });
 
         return {
+          cityDataMs: Math.round(Math.min(...rounds) * 10) / 10,
+          cities: cities.length,
           bought: log.length,
           beyond: log.filter(
             ({ city, tile }) =>

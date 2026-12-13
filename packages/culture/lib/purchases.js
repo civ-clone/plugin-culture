@@ -9,8 +9,8 @@ const borders_1 = require("./borders");
 const DataObject_1 = require("@civ-clone/core-data-object/DataObject");
 const EntityRegistry_1 = require("@civ-clone/core-registry/EntityRegistry");
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
-const River_1 = __importDefault(require("@civ-clone/base-terrain-feature-river/River"));
-const Shield_1 = __importDefault(require("@civ-clone/base-terrain-feature-shield/Shield"));
+const TileResource_1 = __importDefault(require("../Rules/TileResource"));
+const isResource_1 = __importDefault(require("@civ-clone/base-terrain-feature/lib/isResource"));
 const Extension_1 = require("@civ-clone/core-game/Extension");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 /** How many tiles a player has bought with gold, as Civilization V's `GetNumPlotsBought` counts them. */
@@ -80,13 +80,16 @@ exports.tilesBought = (0, Extension_1.defineExtension)('culture:tiles-bought', {
 const buyableTiles = (game, city) => (0, borders_1.byValue)(game, city, (0, borders_1.frontier)(game, city));
 exports.buyableTiles = buyableTiles;
 /**
- * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a terrain feature, but a river, which
- *  Civilization V has as a feature of a tile's edge, or Civ1's grassland Shield, which isn't a resource there but a
- *  shield on every other grassland tile, by a pattern (the engine marks nothing else as a special).
+ * Whether `tile` has a special resource, as Civilization V asks `getResourceType`: a feature that's a resource
+ *  (`isResource`: anything but a watercourse, which Civilization V has as a feature of a tile's edge), unless a
+ *  `TileResource` rule says it isn't.
  */
 const hasResource = (game, tile) => game.terrainFeatures
     .getByTerrain(tile.terrain())
-    .some((feature) => !(feature instanceof River_1.default || feature instanceof Shield_1.default));
+    .some((feature) => (0, isResource_1.default)(feature) &&
+    game.rules
+        .process(TileResource_1.default, tile, feature)
+        .every((answer) => answer !== false));
 exports.hasResource = hasResource;
 /**
  * The gold `tile` costs `city`, as `CvCity::GetBuyPlotCost` and `CvPlayer::GetBuyPlotCost` have it: 50, and 5 more for
@@ -137,7 +140,9 @@ exports.seenPurchases = seenPurchases;
  *  does with the tile then (its player sees it, a hut on it opens) is `bought`'s.
  */
 const buyTile = (game, city, tile, cost = null, bought = () => { }) => {
-    const purchase = (0, exports.tilePurchases)(game, city).find((candidate) => candidate.tile === tile), treasury = (0, exports.goldTreasury)(game, city.player());
+    // Of the tiles its player has seen only, as the page is told them: one never seen can't be bought, nor its price
+    //  learnt by trying.
+    const purchase = (0, exports.seenPurchases)(game, city).find((candidate) => candidate.tile === tile), treasury = (0, exports.goldTreasury)(game, city.player());
     if (purchase === undefined ||
         treasury === null ||
         (cost !== null && cost !== purchase.cost) ||

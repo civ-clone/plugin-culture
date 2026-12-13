@@ -11,6 +11,13 @@ export type GoldPurchase = {
   cost: number;
   spent: number;
 };
-/** The tiles bought with gold in `game`, while it has run in this process, oldest first. */
+/** Keeps the tiles bought with gold in `game` from now on, for the harness to check. */
+export declare const logPurchases: (game: Game) => void;
+/** Notes a tile bought with gold, in a game whose purchases are kept. */
+export declare const recordPurchase: (
+  game: Game,
+  purchase: GoldPurchase
+) => void;
+/** The tiles bought with gold in `game` since `logPurchases`, oldest first: none, if they weren't kept. */
 export declare const purchaseLog: (game: Game) => GoldPurchase[];
 export default purchaseLog;

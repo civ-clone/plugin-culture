@@ -498,6 +498,9 @@ process.stdout.write(
   }\n`
 );
 process.stdout.write(
+  `\nEvery city's culture as the page is sent it, at the end of the first game: ${culture.goldPurchases.cityDataMs} ms for ${culture.goldPurchases.cities} cities\n`
+);
+process.stdout.write(
   `\nWithout Culture: ${spread.without.cities} cities, total size ${spread.without.size}, largest ${spread.without.largest}, ${spread.without.settlers} Settlers left; with it: ${spread.with.cities} cities, total size ${spread.with.size}, largest ${spread.with.largest}, ${spread.with.settlers} Settlers left\n`
 );
 process.stdout.write(

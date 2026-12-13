@@ -83,7 +83,7 @@ const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 const purchases_1 = require("./lib/purchases");
 const BuyTile_1 = __importDefault(require("./PlayerActions/BuyTile"));
-const purchaseLog_1 = __importDefault(require("./lib/purchaseLog"));
+const purchaseLog_1 = require("./lib/purchaseLog");
 const BuyTileStrategy_1 = __importDefault(require("./Strategies/BuyTileStrategy"));
 const Action_1 = __importDefault(require("@civ-clone/core-player/Rules/Action"));
 /** The Wonders of culture (plugin-culture#11): each with its cost, its culture, and the advance it needs. */
@@ -177,7 +177,7 @@ const register = (game) => {
             game.engine.emit('culture:tile-not-bought', city, tile);
             return false;
         }
-        (0, purchaseLog_1.default)(game).push({ city, tile, cost: paid, spent });
+        (0, purchaseLog_1.recordPurchase)(game, { city, tile, cost: paid, spent });
         return true;
     };
     game.availableCityBuildItems.register(Monument_1.default, ...exports.cultureWonders);
