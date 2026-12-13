@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.found = exports.nextTile = exports.claimable = void 0;
+exports.reveal = exports.found = exports.nextTile = exports.claimable = void 0;
 const numbers_1 = require("../numbers");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 /**
@@ -68,4 +68,21 @@ const found = (game, city) => {
         .forEach((tile) => owners.claim(tile, city));
 };
 exports.found = found;
+/**
+ * `player` sees `tiles`, which its cities hold (plugin-culture#14): a square its borders take in is on its map, as in
+ *  Civilization V. Only squares not seen before are told of. A player with no map, as the barbarians may be, sees none.
+ */
+const reveal = (game, player, tiles) => {
+    const playerWorld = game.playerWorlds
+        .getBy('player', player)
+        .find((candidate) => candidate.player() === player);
+    if (playerWorld === undefined) {
+        return;
+    }
+    const unseen = tiles.filter((tile) => !playerWorld.includes(tile));
+    if (unseen.length > 0) {
+        playerWorld.register(...unseen);
+    }
+};
+exports.reveal = reveal;
 //# sourceMappingURL=borders.js.map

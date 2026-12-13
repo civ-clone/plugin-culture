@@ -264,6 +264,14 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       // The huts cities' borders took in, by outcome, and those still standing on a tile someone holds.
       hutsClaimed: { ...hutsClaimed },
       contactsByTerritory: contacts.territory,
+      // Tiles held by a player who has never seen them: a square its borders take in is on its map (plugin-culture#14).
+      unseenHeld: owners.filter((owner: any) => {
+        const playerWorld = defaultGame.playerWorlds
+          .getBy('player', owner.player())
+          .find((candidate: any) => candidate.player() === owner.player());
+
+        return playerWorld !== undefined && !playerWorld.includes(owner.tile());
+      }).length,
       hutsInBorders: defaultGame.goodyHuts
         .entries()
         .filter((goodyHut) =>

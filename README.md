@@ -14,6 +14,8 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   unit caught inside when peace is made or a border grows can walk out. At war, borders don't stop anyone.
 - A hut a city's borders take in, as it's founded or as they grow, opens for its player, with whatever the set's huts
   give, and they're told of it. A barbarian city's borders scatter it.
+- Every square a player's cities hold is on its map: those it takes in as a city is founded, as its borders grow, and
+  any it holds unseen at its turn's start, such as a captured city's.
 - A unit that stands in or beside another player's borders makes first contact with them, as in Civilization V: any
   unit, a ship or an aircraft too, through library-diplomacy's `MakesContact` rule. Civ1's diplomacy asks it as it
   looks for contact (on a move, as a unit is made, at the turn's start); Civ2's on a move only, and once two players are

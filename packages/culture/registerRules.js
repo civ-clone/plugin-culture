@@ -84,10 +84,12 @@ const register = (game) => {
         }
         store.spend(cost);
         owners.claim(tile, city);
+        (0, borders_1.reveal)(game, city.player(), [tile]);
     }, 
     // A city holds its first tiles, and opens any hut on them.
     foundCity = (city) => {
         (0, borders_1.found)(game, city);
+        (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
         (0, huts_1.openHuts)(game, city, owners.tilesOf(city), isBarbarian_1.default);
     }, 
     // Whether each city has a tile it could grow into, as of the start of its player's turn: what the page is told.
@@ -102,7 +104,10 @@ const register = (game) => {
         releaseHeldTiles();
     })), 
     // And opens any hut on them: last, once the city is whole, as what tells its player of the hut sends the city.
-    new Created_1.default('culture:city/created/huts', new Priorities_1.Low(), new Effect_1.default((city) => (0, huts_1.openHuts)(game, city, owners.tilesOf(city), isBarbarian_1.default))), 
+    new Created_1.default('culture:city/created/huts', new Priorities_1.Low(), new Effect_1.default((city) => {
+        (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
+        (0, huts_1.openHuts)(game, city, owners.tilesOf(city), isBarbarian_1.default);
+    })), 
     // A city gone holds nothing.
     new Destroyed_1.default('culture:city/destroyed/territory', new Effect_1.default((city) => {
         owners.releaseCity(city);
@@ -110,9 +115,21 @@ const register = (game) => {
     })), 
     // A city taken takes its tiles to its new player: the old player's cities stop working them, and it stops working
     //  any of theirs. First, before a set's rules give its citizens tiles to work, so they can take the ones freed.
-    new Captured_1.default('culture:city/captured/territory', new Priorities_1.High(), new Effect_1.default(() => releaseHeldTiles())), 
+    new Captured_1.default('culture:city/captured/territory', new Priorities_1.High(), new Effect_1.default((city) => {
+        releaseHeldTiles();
+        // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
+        if (!city.destroyed()) {
+            (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
+        }
+    })), 
     // And so does one that changes hands otherwise, in a civil war.
-    new Transferred_1.default('culture:city/transferred/territory', new Priorities_1.High(), new Effect_1.default(() => releaseHeldTiles())), 
+    new Transferred_1.default('culture:city/transferred/territory', new Priorities_1.High(), new Effect_1.default((city) => {
+        releaseHeldTiles();
+        // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
+        if (!city.destroyed()) {
+            (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
+        }
+    })), 
     // At the start of each of their turns, each of a player's cities buys a tile with its culture, if it has enough.
     new TurnStart_1.default('culture:player/turn-start/borders', new Effect_1.default((player) => {
         const cities = game.cities.getByPlayer(player);
@@ -124,6 +141,8 @@ const register = (game) => {
             .filter((city) => !city.destroyed())
             .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
+        // Every square their cities hold is on their map: one taken with a city, or held in a save from before.
+        cities.forEach((city) => (0, borders_1.reveal)(game, player, owners.tilesOf(city)));
         // A hut still standing in this player's borders opens for them: one taken in before huts opened, in a save
         //  from then.
         game.goodyHuts.entries().forEach((goodyHut) => {
