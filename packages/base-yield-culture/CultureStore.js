@@ -40,34 +40,23 @@ exports.CultureStore = CultureStore;
 class CultureStoreRegistry extends EntityRegistry_1.EntityRegistry {
     constructor() {
         super(CultureStore);
-        this._byCity = new Map();
+        // A store's city never changes, so nothing needs re-filing.
+        this._byCity = this.index((store) => store.city());
     }
     /** The city's store, if it has one yet. */
     getByCity(city) {
         var _a;
-        return (_a = this._byCity.get(city)) !== null && _a !== void 0 ? _a : null;
+        return (_a = this._byCity.get(city)[0]) !== null && _a !== void 0 ? _a : null;
     }
     /** The city's store, made the first time it is asked for, so a city from before has one too. */
     forCity(city) {
-        const existing = this._byCity.get(city);
-        if (existing !== undefined) {
+        const existing = this.getByCity(city);
+        if (existing !== null) {
             return existing;
         }
         const store = new CultureStore(city);
         this.register(store);
         return store;
-    }
-    register(...stores) {
-        super.register(...stores);
-        stores.forEach((store) => this._byCity.set(store.city(), store));
-    }
-    unregister(...stores) {
-        super.unregister(...stores);
-        stores.forEach((store) => {
-            if (this._byCity.get(store.city()) === store) {
-                this._byCity.delete(store.city());
-            }
-        });
     }
 }
 exports.CultureStoreRegistry = CultureStoreRegistry;

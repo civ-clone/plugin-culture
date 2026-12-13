@@ -50,7 +50,8 @@ export class CultureStore extends DataObject {
 }
 
 export class CultureStoreRegistry extends EntityRegistry<CultureStore> {
-  private _byCity = new Map<City, CultureStore>();
+  // A store's city never changes, so nothing needs re-filing.
+  private _byCity = this.index((store: CultureStore): City => store.city());
 
   constructor() {
     super(CultureStore);
@@ -58,14 +59,14 @@ export class CultureStoreRegistry extends EntityRegistry<CultureStore> {
 
   /** The city's store, if it has one yet. */
   getByCity(city: City): CultureStore | null {
-    return this._byCity.get(city) ?? null;
+    return this._byCity.get(city)[0] ?? null;
   }
 
   /** The city's store, made the first time it is asked for, so a city from before has one too. */
   forCity(city: City): CultureStore {
-    const existing = this._byCity.get(city);
+    const existing = this.getByCity(city);
 
-    if (existing !== undefined) {
+    if (existing !== null) {
       return existing;
     }
 
@@ -74,22 +75,6 @@ export class CultureStoreRegistry extends EntityRegistry<CultureStore> {
     this.register(store);
 
     return store;
-  }
-
-  register(...stores: CultureStore[]): void {
-    super.register(...stores);
-
-    stores.forEach((store) => this._byCity.set(store.city(), store));
-  }
-
-  unregister(...stores: CultureStore[]): void {
-    super.unregister(...stores);
-
-    stores.forEach((store) => {
-      if (this._byCity.get(store.city()) === store) {
-        this._byCity.delete(store.city());
-      }
-    });
   }
 }
 
