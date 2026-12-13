@@ -45,9 +45,9 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
 - Every square a player's cities hold is on its map: those it takes in as a city is founded, as its borders grow, and
   any it holds unseen at its turn's start, such as a captured city's.
 - A unit that stands in or beside another player's borders makes first contact with them, as in Civilization V: any
-  unit, a ship or an aircraft too, through library-diplomacy's `MakesContact` rule. Civ1's diplomacy asks it as it
-  looks for contact (on a move, as a unit is made, at the turn's start); Civ2's on a move only, and once two players are
-  in contact they meet only as the set has them meet.
+  unit, a ship or an aircraft too, through library-diplomacy's `MakesContact` rule. Civ1's and Civ2's diplomacy ask it
+  as they look for contact (on a move, as a unit is made, at the turn's start), for first contact only: once two players
+  have met, they meet only as the set has them meet.
 - Computer players build Monuments.
 - With Religion ticked too, a glue package joins the game (`@civ-clone/culture-religion`, through the plugin loader's
   `when`, so neither add-on needs the other): a pantheon belief, Ancestor Tales, whose Shrines each make 1 culture, as
