@@ -20,7 +20,7 @@ import {
   UNIVERSITY_CULTURE,
   WONDER_CULTURE,
 } from './numbers';
-import { found, reveal, nextTile, yieldValue } from './lib/borders';
+import { found, frontier, reveal, nextTile, yieldValue } from './lib/borders';
 import BorderTileValue from './Rules/BorderTileValue';
 import { opening, openHuts, outcomes } from './lib/huts';
 import ActionPerformed from '@civ-clone/core-goody-hut/Rules/ActionPerformed';
@@ -323,7 +323,7 @@ export const register = (game: Game): void => {
         // However a tile came to be held by another player, none of theirs stays worked by these cities.
         releaseHeldTiles();
         cities.forEach((city) =>
-          canGrow.set(city, nextTile(game, city) !== null)
+          canGrow.set(city, frontier(game, city).length > 0)
         );
       })
     ),

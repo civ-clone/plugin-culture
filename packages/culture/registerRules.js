@@ -224,7 +224,7 @@ const register = (game) => {
         });
         // However a tile came to be held by another player, none of theirs stays worked by these cities.
         releaseHeldTiles();
-        cities.forEach((city) => canGrow.set(city, (0, borders_1.nextTile)(game, city) !== null));
+        cities.forEach((city) => canGrow.set(city, (0, borders_1.frontier)(game, city).length > 0));
     })), 
     // A hut a city's borders take in opens for its player (plugin-culture#10): what it gave is kept, to be told.
     new ActionPerformed_1.default('culture:goody-hut/action-performed/claimed', new Criterion_1.default((goodyHut) => huts_1.opening.has(goodyHut)), new Effect_1.default((goodyHut, action) => {

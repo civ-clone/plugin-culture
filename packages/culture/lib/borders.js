@@ -36,10 +36,16 @@ const tileValue = (game, city, tile) => game.rules
     ? total + value
     : total, 0);
 exports.tileValue = tileValue;
-/** The yield `city` would get from working `tile`, whatever its kinds: the add-on's own `BorderTileValue`. */
-const yieldValue = (city, tile) => city
-    .tileYields(tile)
-    .reduce((total, tileYield) => total + tileYield.value(), 0);
+/**
+ * The yield `city` would get from working `tile`, whatever its kinds: the add-on's own `BorderTileValue`. Nothing for a
+ *  tile the city can't work, one beyond its own tiles (`City#tiles`), as Civ1's and Civ2's cities can't work the
+ *  ring past their fat cross: another rule can still give such a tile worth, for a resource, say.
+ */
+const yieldValue = (city, tile) => city.tiles().includes(tile)
+    ? city
+        .tileYields(tile)
+        .reduce((total, tileYield) => total + tileYield.value(), 0)
+    : 0;
 exports.yieldValue = yieldValue;
 /**
  * `tiles` in the order `city` would take them, best first: worth most to the city (`tileValue`);

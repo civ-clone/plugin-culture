@@ -11,7 +11,8 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   players don't build them while a person plays, as they build none of Civ1's own (they're given Civ1's instead).
 - Once a city has gathered enough, it takes the next tile beside its borders, up to three tiles away: 15 culture for
   the first, and more for each after it (`15 + (10n)^1.1`). It takes the tile worth most to it, the yield it would get
-  from working it, with what its buildings, beliefs and specials add; of tiles worth the same, land before water, then
+  from working it, with what its buildings, beliefs and specials add (nothing for a tile past those it could work); of
+  tiles worth the same, land before water, then
   the nearer. That isn't Civilization V's plot influence, which weighs distance first: I wanted a city to take the
   ocean tile it would work before plains towards its neighbours. What a tile is worth is the sum of the
   `BorderTileValue` rules (`@civ-clone/culture/Rules/BorderTileValue`, `[City, Tile] => number`): the add-on gives the

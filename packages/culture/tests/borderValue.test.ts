@@ -12,9 +12,14 @@ import Production from '@civ-clone/base-terrain-yield-production/Production';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import Tile from '@civ-clone/core-world/Tile';
 import TileYield from '@civ-clone/core-world/Rules/Yield';
+import Tiles from '@civ-clone/core-city/Rules/Tiles';
+import Tileset from '@civ-clone/core-world/Tileset';
 import World from '@civ-clone/core-world/World';
 import YieldValue from '@civ-clone/core-yield/Yield';
 import { expect } from 'chai';
+
+// Where a tile is, for chai to compare: a tile itself is too big for it to print.
+const at = (tile: Tile | null) => (tile === null ? null : [tile.x(), tile.y()]);
 import { nextTile } from '../lib/borders';
 import register from '../registerRules';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
@@ -27,6 +32,19 @@ const setUp = async (water: (x: number, y: number) => boolean) => {
   const game = new Game();
 
   register(game);
+  // The tiles a city can work: Civ1's fat cross, the tiles within two, but its corners.
+  game.rules.register(
+    new Tiles(
+      new Effect(
+        (city: City): Tileset =>
+          Tileset.from(
+            ...Tileset.fromSurrounding(city.tile(), 2).filter(
+              (tile: Tile) => city.tile().distanceFrom(tile) < 2.5
+            )
+          )
+      )
+    )
+  );
 
   class MapGenerator extends Generator {
     async generate(): Promise<Terrain[]> {
@@ -86,7 +104,7 @@ describe('culture: which tile a city holds next', (): void => {
     // Ocean 1 food; with its fish, 3.
     yields(game, 1, (tile) => (fish(tile.x(), tile.y()) ? [new Food(2)] : []));
 
-    expect(nextTile(game, city)).to.equal(world.get(5, 7));
+    expect(at(nextTile(game, city))).to.eql([5, 7]);
   });
 
   it('should count what the city would get from working a tile, a belief adding ocean yield included', async (): Promise<void> => {
@@ -96,7 +114,7 @@ describe('culture: which tile a city holds next', (): void => {
     yields(game, 1);
 
     // Plains first: ocean's 1 food is less than their 2.
-    expect(nextTile(game, city)).to.not.equal(world.get(5, 7));
+    expect(at(nextTile(game, city))).to.not.eql([5, 7]);
 
     // As Religion's belief gives an ocean tile 1 food and 1 shield more, to a city working it.
     game.rules.register(
@@ -109,7 +127,7 @@ describe('culture: which tile a city holds next', (): void => {
       )
     );
 
-    expect(nextTile(game, city)).to.equal(world.get(5, 7));
+    expect(at(nextTile(game, city))).to.eql([5, 7]);
   });
 
   it('should take land before water, of tiles worth the same', async (): Promise<void> => {
@@ -137,6 +155,30 @@ describe('culture: which tile a city holds next', (): void => {
     expect(city.tile().distanceFrom(world.get(5, 2))).to.equal(3);
   });
 
+  it("should take a tile it could work before a richer one beyond its own tiles, which it couldn't", async (): Promise<void> => {
+    const ocean = (x: number, y: number) => x === 5 && y === 2,
+      { game, world, city, owners } = await setUp(ocean);
+
+    // Ocean 3 food, worth more than plains' 2, but three from the city: past the tiles it could work.
+    yields(game, 3);
+    owners.claim(world.get(5, 3), city);
+
+    expect(city.tiles().includes(world.get(5, 2))).to.equal(false);
+    console.log(
+      'DBG',
+      at(nextTile(game, city)),
+      city.tiles().length,
+      require('../lib/borders')
+        .frontier(game, city)
+        .map((t: Tile) => [
+          t.x(),
+          t.y(),
+          require('../lib/borders').tileValue(game, city, t),
+        ])
+    );
+    expect(city.tile().distanceFrom(nextTile(game, city)!)).to.equal(2);
+  });
+
   it("should follow what a rule set's BorderTileValue adds, as a luxury's worth to the civilization", async (): Promise<void> => {
     const { game, world, city } = await setUp(() => false);
 
@@ -154,7 +196,7 @@ describe('culture: which tile a city holds next', (): void => {
       )
     );
 
-    expect(before).to.not.equal(world.get(7, 7));
-    expect(nextTile(game, city)).to.equal(world.get(7, 7));
+    expect(at(before)).to.not.eql([7, 7]);
+    expect(at(nextTile(game, city))).to.eql([7, 7]);
   });
 });
