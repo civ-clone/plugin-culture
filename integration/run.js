@@ -227,6 +227,13 @@ const checks = [
   ],
   ['the page is sent cities’ territory', ticked.territorySent, true],
   [
+    "the page is sent no territory on a tile the player hasn't seen, in every game played with it (plugin-culture#4)",
+    [ticked, ...others.map(([, result]) => result)]
+      .concat(together === null ? [] : [together])
+      .flatMap((result) => result.territorySentUnseen),
+    [],
+  ],
+  [
     'its territory, culture and tiles bought with gold are saved',
     ticked.saved.sort(),
     [

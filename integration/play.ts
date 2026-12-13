@@ -588,6 +588,34 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
         (channel === 'gameData' || channel === 'gameDataPatch') &&
         JSON.stringify(data).includes('"territory":[{')
     ),
+  // The tiles of territory the page was sent, in any city, that the player it's for had never seen by the end
+  //  (plugin-culture#4): a rival's territory goes only on the tiles the player has seen, and their own are all on their
+  //  map. What a player has seen only grows, so a tile seen when it was sent is seen at the end.
+  territorySentUnseen = (): string[] => {
+    const human = defaultGame.players.entries()[0],
+      playerWorld = defaultGame.playerWorlds
+        .entries()
+        .find((candidate: any) => candidate.player() === human),
+      map = defaultGame.cities.entries()[0]?.tile().map(),
+      unseen = new Set<string>();
+
+    if (playerWorld === undefined || map === undefined) {
+      return [];
+    }
+
+    sent
+      .filter(
+        ({ channel }) => channel === 'gameData' || channel === 'gameDataPatch'
+      )
+      .forEach(({ data }) =>
+        [...JSON.stringify(data).matchAll(/"territory":(\[[^\]]*\])/g)]
+          .flatMap(([, list]) => JSON.parse(list) as { x: number; y: number }[])
+          .filter(({ x, y }) => !playerWorld.includes(map.get(x, y)))
+          .forEach(({ x, y }) => unseen.add(`${x},${y}`))
+      );
+
+    return [...unseen];
+  },
   report = (what: object): void => {
     process.stdout.write(`\n${JSON.stringify(what)}\n`);
     process.exit(0);
@@ -1265,6 +1293,7 @@ new Game(
       present: present(),
       culture: played,
       territorySent: territorySent(),
+      territorySentUnseen: territorySentUnseen(),
       turnsPlayed: turns,
       players: defaultGame.players
         .entries()

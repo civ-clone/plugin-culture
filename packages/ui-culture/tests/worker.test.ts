@@ -225,3 +225,34 @@ describe("ui-culture: Culture's Civilopedia page", (): void => {
     expect(text).to.include(`The first tile costs ${FIRST_TILE_CULTURE} `);
   });
 });
+
+describe("ui-culture: a rival city's territory", (): void => {
+  it('should send each player only the tiles of it they have seen', async (): Promise<void> => {
+    await handler();
+
+    const { forViewer } = contributed.get('@civ-clone/ui-culture').foreign.City
+        .territory as {
+        forViewer: (
+          value: unknown,
+          viewer: { seen(x: number, y: number): boolean }
+        ) => unknown;
+      },
+      territory = [
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+        { x: 3, y: 1 },
+      ],
+      seeing =
+        (...seen: number[]) =>
+        (x: number) =>
+          seen.includes(x);
+
+    expect(forViewer(territory, { seen: seeing(1, 2) })).to.eql([
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ]);
+    expect(forViewer(territory, { seen: seeing(3) })).to.eql([{ x: 3, y: 1 }]);
+    expect(forViewer(territory, { seen: seeing() })).to.eql([]);
+    expect(forViewer(null, { seen: seeing(1) })).to.equal(null);
+  });
+});

@@ -34,7 +34,8 @@ const amountOf = (action: object | null): { amount?: number } => {
 };
 
 // Culture's worker part, loaded in a game that has it:
-//  - another player's city shows its territory, as last seen, so its borders are drawn as the player's own are;
+//  - another player's city shows its territory, as last seen and only on the tiles the player has seen, so its borders
+//    are drawn as the player's own are without giving away land they haven't;
 //  - what a city has gathered towards its next tile is its player's own: a Diplomat investigating it isn't told;
 //  - Culture is a concept in the Civilopedia, linked to the Monument, its numbers the add-on's;
 //  - a hut a city's borders take in is told to its player, with what it gave;
@@ -126,7 +127,21 @@ contribute('@civ-clone/ui-culture', {
   ],
   foreign: {
     City: {
-      territory: (city) => territoryOf(city),
+      // As last seen, and to each player only on the tiles they've seen, so it doesn't give away the shape of land they
+      //  haven't (plugin-culture#4).
+      territory: {
+        read: (city) => territoryOf(city),
+        forViewer: (territory, viewer) =>
+          Array.isArray(territory)
+            ? territory.filter(
+                (tile) =>
+                  tile !== null &&
+                  typeof tile === 'object' &&
+                  !Array.isArray(tile) &&
+                  viewer.seen(tile.x as number, tile.y as number)
+              )
+            : null,
+      },
     },
   },
   ownerOnly: { City: ['culture'] },
