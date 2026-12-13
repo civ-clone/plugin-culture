@@ -88,10 +88,22 @@ contribute('@civ-clone/ui-culture', {
           ? new Notification('Culture.tile-not-bought', { city }, true)
           : null,
     ],
+    // Not where the renderer's own notice of the hut is told to them already: it gave something, and one of their units
+    //  stood on it as it opened (an aircraft passing over, in Civ2), not one the outcome put there (plugin-culture#16).
     [
       'culture:hut-claimed',
-      (ctx, goodyHut: GoodyHut, city: City, action: object | null) =>
-        ctx.view.owns(city.player())
+      (
+        ctx,
+        goodyHut: GoodyHut,
+        city: City,
+        action: object | null,
+        present: { player(): ReturnType<City['player']> }[] = []
+      ) =>
+        ctx.view.owns(city.player()) &&
+        !(
+          action !== null &&
+          present.some((unit): boolean => ctx.view.owns(unit.player()))
+        )
           ? new Notification(
               `Culture.hut-claimed.${
                 action === null

@@ -96,10 +96,10 @@ const setUp = async () => {
 
       return city;
     },
-    claimed: [GoodyHut, City, GoodyHutAction | null][] = [];
+    claimed: [GoodyHut, City, GoodyHutAction | null, Unit[]][] = [];
 
   game.engine.on('culture:hut-claimed', (...args) =>
-    claimed.push(args as [GoodyHut, City, GoodyHutAction | null])
+    claimed.push(args as [GoodyHut, City, GoodyHutAction | null, Unit[]])
   );
 
   return { game, world, first, given, hutOn, addCity, claimed };
@@ -119,6 +119,8 @@ describe('culture: huts under borders', (): void => {
     expect(claimed[0][0] === goodyHut).to.equal(true);
     expect(claimed[0][1] === city).to.equal(true);
     expect(claimed[0][2]).to.be.instanceOf(Treasure);
+    // With no unit on it as it opened.
+    expect(claimed[0][3]).to.deep.equal([]);
   });
 
   it('should open a hut its borders grow over, and leave one beyond them', async (): Promise<void> => {
@@ -174,6 +176,22 @@ describe('culture: huts under borders', (): void => {
     game.rules.process(TurnStart, first);
 
     expect(marks(given, first, tile)).to.deep.equal([true]);
+  });
+
+  it("should open a hut the player's own unit stands on, and say the unit was there (plugin-culture#16)", async (): Promise<void> => {
+    const { game, world, first, given, hutOn, addCity, claimed } =
+        await setUp(),
+      tile = world.get(5, 6),
+      unit = new (class extends Unit {})(null, first, tile, game.rules);
+
+    game.units.register(unit);
+    hutOn(tile);
+    addCity(world.get(5, 5), first);
+
+    expect(marks(given, first, tile)).to.deep.equal([true]);
+    expect(claimed).to.have.length(1);
+    expect(claimed[0][3]).to.have.length(1);
+    expect(claimed[0][3][0] === unit).to.equal(true);
   });
 
   it("should scatter a hut a barbarian city's borders take in", async (): Promise<void> => {

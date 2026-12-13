@@ -145,3 +145,44 @@ describe("ui-culture: the notice of a tile that wasn't bought", (): void => {
     expect(notice(view({}), city)).to.equal(null);
   });
 });
+
+describe("ui-culture: the notice of a hut a city's borders take in", (): void => {
+  it("should tell the city's player, but not where their own unit stood on it and is told by the renderer's own notice", async (): Promise<void> => {
+    await handler();
+
+    class Gold {
+      amount(): number {
+        return 25;
+      }
+    }
+
+    const [, notice] = (
+        contributed.get('@civ-clone/ui-culture').notifications as [
+          string,
+          (...args: unknown[]) => { key: string } | null
+        ][]
+      ).find(([event]) => event === 'culture:hut-claimed')!,
+      player = {},
+      city = { player: () => player },
+      goodyHut = { tile: () => ({}) },
+      ctx = { view: { owns: (candidate: unknown) => candidate === player } },
+      own = { player: () => player },
+      rival = { player: () => ({}) };
+
+    expect(notice(ctx, goodyHut, city, new Gold(), [])?.key).to.equal(
+      'Culture.hut-claimed.Gold'
+    );
+    // From before the units on it were sent.
+    expect(notice(ctx, goodyHut, city, new Gold())?.key).to.equal(
+      'Culture.hut-claimed.Gold'
+    );
+    expect(notice(ctx, goodyHut, city, new Gold(), [rival])?.key).to.equal(
+      'Culture.hut-claimed.Gold'
+    );
+    expect(notice(ctx, goodyHut, city, new Gold(), [own])).to.equal(null);
+    // With nothing performed, the renderer says nothing, so this does.
+    expect(notice(ctx, goodyHut, city, null, [own])?.key).to.equal(
+      'Culture.hut-claimed.Nothing'
+    );
+  });
+});

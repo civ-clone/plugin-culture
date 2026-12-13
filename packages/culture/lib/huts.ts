@@ -33,8 +33,8 @@ const remove = (game: Game, goodyHut: GoodyHut): void => {
 
 /**
  * Each hut on `tiles` opens for `city`'s player, with whatever outcome the game's own rules give a unit of theirs that
- *  entered it, and the engine's listeners are told (`culture:hut-claimed`): a city's borders take in a hut as Settlers
- *  stopping by it would. The hut goes whatever its outcome. A barbarian city's borders scatter it, as a barbarian unit
+ *  entered it, and the engine's listeners are told (`culture:hut-claimed`, with the hut, the city, the outcome and the
+ *  units standing on it as it opened): a city's borders take in a hut as Settlers stopping by it would. The hut goes whatever its outcome. A barbarian city's borders scatter it, as a barbarian unit
  *  does.
  */
 export const openHuts = (
@@ -66,6 +66,10 @@ export const openHuts = (
       return;
     }
 
+    // The units on it as it opens, before an outcome puts any there: those the renderer's own notice of the outcome
+    //  is told to (plugin-culture#16).
+    const present = game.units.getByTile(tile);
+
     opening.add(goodyHut);
 
     try {
@@ -83,7 +87,8 @@ export const openHuts = (
       'culture:hut-claimed',
       goodyHut,
       city,
-      outcomes.get(goodyHut) ?? null
+      outcomes.get(goodyHut) ?? null,
+      present
     );
     outcomes.delete(goodyHut);
   });
