@@ -31,7 +31,8 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   players buy one now and then: a tile worth 3 or more to the city (as `BorderTileValue` says, so a resource counts
   for what a rule set says it's worth), while their gold is at least twice its price, so they keep at least as much
   again.
-- A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it.
+- A city works only tiles its player holds, as in Civilization V. A city that's taken takes its tiles with it. A city
+  whose citizens became specialists for want of a tile puts one back to work on each tile its borders take in.
 - Workers working of their own accord, the computer players' and a player's own on Automate, only irrigate, mine,
   clear, plant or clean up pollution on tiles their player holds. Roads and railroads they build wherever connections
   need them. A player's own orders are unrestricted.

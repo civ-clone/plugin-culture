@@ -89,6 +89,7 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 import { TilesBought, buyTile, goldTreasury } from './lib/purchases';
 import BuyTile from './PlayerActions/BuyTile';
+import { hasFreeTile, workClaimed } from './lib/specialists';
 import { recordPurchase } from './lib/purchaseLog';
 import BuyTileStrategy from './Strategies/BuyTileStrategy';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
@@ -198,9 +199,12 @@ export const register = (game: Game): void => {
         return;
       }
 
+      const hadFreeTile = hasFreeTile(game, city);
+
       store.spend(cost);
       owners.claim(tile, city);
       reveal(game, city.player(), [tile]);
+      workClaimed(game, city, tile, hadFreeTile);
     },
     // A city holds its first tiles, and opens any hut on them.
     foundCity = (city: City): void => {
@@ -213,13 +217,15 @@ export const register = (game: Game): void => {
     // A city buys a tile with gold: its player sees it, and a hut on it opens for them. One it can't buy (its price
     //  has changed since the player was shown it, or their gold has gone) is told (`culture:tile-not-bought`).
     buy = (city: City, tile: Tile, cost: number | null): boolean => {
-      const before = goldTreasury(game, city.player())?.value() ?? 0;
+      const before = goldTreasury(game, city.player())?.value() ?? 0,
+        hadFreeTile = hasFreeTile(game, city);
       // What the purchase took, before a hut on the tile gives any gold back.
       let spent = 0;
 
       const paid = buyTile(game, city, tile, cost, (city, tile) => {
         spent = before - (goldTreasury(game, city.player())?.value() ?? 0);
         reveal(game, city.player(), [tile]);
+        workClaimed(game, city, tile, hadFreeTile);
         openHuts(game, city, [tile], isBarbarian);
       });
 
@@ -490,6 +496,18 @@ export const register = (game: Game): void => {
   );
 
   growthOf.set(game, canGrow);
+
+  // A game loaded from a save (the engine's `game:loaded`, after its state is back and before anyone moves) is put
+  //  right at once, not at its next turn's start, as a load doesn't start one: a save from before Culture had a rule
+  //  has its cities' territory, its players' maps of what they hold, and no city working a tile its player doesn't
+  //  hold (plugin-culture#9, #20). A save made with all of these does nothing here.
+  game.engine.on('game:loaded', (): void => {
+    const cities = game.cities.entries().filter((city) => !city.destroyed());
+
+    cities.forEach((city) => ensureFounded(city));
+    cities.forEach((city) => reveal(game, city.player(), owners.tilesOf(city)));
+    releaseHeldTiles();
+  });
 
   game.strategies.register(
     new BuyTileStrategy(game, buy),
