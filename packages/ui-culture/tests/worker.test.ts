@@ -2,6 +2,7 @@ import './lib/renderer';
 import BuyTile from '@civ-clone/culture/PlayerActions/BuyTile';
 import { contributed } from './lib/contributions';
 import { expect } from 'chai';
+import i18next from 'i18next';
 
 // Culture's worker part, as web-renderer's worker loads it.
 const handler = async () => {
@@ -104,6 +105,14 @@ describe("ui-culture: the worker's purchase of a tile", (): void => {
 });
 
 describe("ui-culture: the notice of a tile that wasn't bought", (): void => {
+  before(async (): Promise<void> => {
+    // Once for every test file: a second init would drop the translations the first loaded.
+    if (!i18next.isInitialized) {
+      await i18next.init({ lng: 'en', defaultNS: 'default', ns: ['default'] });
+    }
+    await import('../translations/en');
+  });
+
   it('should tell only the player whose city it was', async (): Promise<void> => {
     await handler();
 
@@ -120,6 +129,19 @@ describe("ui-culture: the notice of a tile that wasn't bought", (): void => {
       });
 
     expect(notice(view(player), city)?.key).to.equal('Culture.tile-not-bought');
+    // What it says, pointing to the city's map for the prices as they are now.
+    expect(
+      i18next.t('Culture.tile-not-bought.body', {
+        ns: 'notification',
+        city: 'Niani',
+        interpolation: { escapeValue: false },
+      })
+    ).to.match(
+      /^Niani couldn't buy that tile: .* The city's map has the prices as they are now\.$/
+    );
+    expect(
+      i18next.t('Culture.tile-not-bought.title', { ns: 'notification' })
+    ).to.equal('Tile not bought');
     expect(notice(view({}), city)).to.equal(null);
   });
 });

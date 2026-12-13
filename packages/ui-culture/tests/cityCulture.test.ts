@@ -60,9 +60,26 @@ describe('ui-culture: the city section, where the city could buy a tile', (): vo
         .map(({ textContent }) => textContent)
     ).to.eql([
       'Holds 0 tiles',
-      'Next tile: 0 of 15 culture',
-      'Click a tile marked with its price on the map to buy it, from 50 gold.',
+      'Next tile: 0 of 15 [Culture]culture',
+      'Click a tile marked with its price on the map to buy it, from 50 [Gold]gold.',
     ]);
+    expect(rendered(city).all('p')[2]!.className).to.equal(
+      'city-culture-buy-hint'
+    );
+  });
+
+  it("should say how much gold the player has where it's less than any tile costs", (): void => {
+    const poor = {
+      ...(city as object),
+      player: {
+        ...(city as any).player,
+        treasuries: [{ yield: { _: 'Gold' }, value: 30 }],
+      },
+    };
+
+    expect(rendered(poor).all('p')[2]!.textContent).to.equal(
+      'Click a tile marked with its price on the map to buy it, from 50 [Gold]gold; you have 30.'
+    );
   });
 
   it('should say nothing of buying where the city can buy nothing, or the screen only shows it', (): void => {

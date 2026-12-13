@@ -61,10 +61,14 @@ i18next.addResources('en', 'default', {
   )}gold? You have {{gold, number}}. The city holds it at once.`,
   // A tile in the question: told apart from others of its terrain by where it is.
   'City.culture.tileName': '{{- terrain}} tile at {{x, number}}, {{y, number}}',
-  // In the city's Culture section, where it could buy a tile: how, and the least one costs.
+  // In the city's Culture section, where it could buy a tile: how, and the least one costs; and the player's gold, where
+  //  that's less.
   'City.culture.buyHint': `Click a tile marked with its price on the map to buy it, from {{cost, number}} ${yieldMark(
     'Gold'
   )}gold.`,
+  'City.culture.buyHintShort': `Click a tile marked with its price on the map to buy it, from {{cost, number}} ${yieldMark(
+    'Gold'
+  )}gold; you have {{gold, number}}.`,
   'Civilopedia.name.Culture': 'Culture',
   'Civilopedia.text.Culture': `A city holds its own tile and those beside it when it is founded, and its borders grow from there. A hut its borders take in opens for its player. A Monument, a Palace, a Temple, a Cathedral, a Colosseum, a Library, a University or a Courthouse produces ${yieldMark(
     'Culture'

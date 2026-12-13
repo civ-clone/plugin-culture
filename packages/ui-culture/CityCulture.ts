@@ -1,5 +1,5 @@
 import { CitySection } from '@civ-clone/ui-city/components/lib/citySections';
-import { purchasesOf } from './buyTiles';
+import { goldOf, purchasesOf } from './buyTiles';
 import { t } from 'i18next';
 
 // As `@civ-clone/culture` sends it with each of the player's cities (`culture`).
@@ -61,12 +61,16 @@ export const cityCultureSection: CitySection = {
     const purchases = purchasesOf(city);
 
     if (purchases.length > 0 && !context.readOnly) {
-      const hint = document.createElement('p');
+      const hint = document.createElement('p'),
+        cost = Math.min(...purchases.map(({ cost }) => cost)),
+        gold = goldOf(city);
 
-      hint.className = 'city-culture-buy';
-      hint.textContent = t('City.culture.buyHint', {
-        cost: Math.min(...purchases.map(({ cost }) => cost)),
-      });
+      hint.className = 'city-culture-buy-hint';
+      // Short of gold for any: how much the player has, as the tiles' tooltips say.
+      hint.textContent =
+        gold < cost
+          ? t('City.culture.buyHintShort', { cost, gold })
+          : t('City.culture.buyHint', { cost });
       section.append(hint);
     }
 
