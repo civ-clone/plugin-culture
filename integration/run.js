@@ -45,17 +45,18 @@ const filesIn = (directory) =>
     : [];
 
 PACKAGES.forEach((name) => {
-  // A link (an installed release, or a linked checkout) would be written through, into whatever it points at.
-  if (
-    fs.existsSync(installedIn(name)) &&
-    fs.lstatSync(installedIn(name)).isSymbolicLink()
-  ) {
-    process.stderr.write(
-      `${installedIn(
-        name
-      )} is a link: install the checkout's packages over it by hand, or use another checkout.\n`
-    );
-    process.exit(2);
+  // A link (the release web-renderer installs) would be written through, into whatever it points at. The link alone
+  //  is taken out, never what it points at, and the packages as they are here go in its place.
+  const link = (() => {
+    try {
+      return fs.lstatSync(installedIn(name)).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  })();
+
+  if (link) {
+    fs.unlinkSync(installedIn(name));
   }
 
   const source = path.join(here, 'packages', name),
@@ -73,8 +74,8 @@ PACKAGES.forEach((name) => {
   });
 });
 
-// Until web-renderer offers Culture, it leaves core-territory out (`excludes`): installed as the sets' rules' import, and
-//  loaded by no set. The add-on needs it loaded, so a checkout it is copied into has that one line taken out of its
+// A web-renderer from before it offered Culture leaves core-territory out (`excludes`): installed as the sets' rules'
+//  import, and loaded by no set. The add-on needs it loaded, so a checkout it is copied into has that one line taken out of its
 //  `package.json`, and nothing else changed. It stays out, for a build made after this: restore that line to undo it.
 {
   const manifest = path.join(webRenderer, 'package.json'),
