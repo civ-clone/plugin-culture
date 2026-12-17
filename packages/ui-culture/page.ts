@@ -13,6 +13,7 @@ import grandGallery from './art/wonders/grandgallery.png';
 import grandMuseum from './art/wonders/grandmuseum.png';
 import hilltopStatue from './art/wonders/hilltopstatue.png';
 import marbleTemple from './art/wonders/marbletemple.png';
+import monument from './art/buildings/monument.png';
 import drawCulture, { CULTURE_DRAWING_VERSION } from './drawCulture';
 import { landmarkLooks } from '@civ-clone/ui-map/lib/landmarkLooks';
 import { City, Player } from '@civ-clone/ui-protocol/types';
@@ -29,7 +30,7 @@ import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
  *    and its next;
  *  - on the 3D map, a city's Monument stands among its houses as a small temple (a Wonder of culture stands on a site
  *    of its own, as any Wonder the map has no look for);
- *  - each Wonder of culture has its picture in each pixel-art pack and Civilization's imported set;
+ *  - the Monument and each Wonder of culture have their pictures in each pixel-art pack and Civilization's imported set;
  *  - Culture has its icon, a note of music, in each pixel-art pack and Civilization's imported set; on the 3D map it's
  *    drawn in code, as the map's own yields are (`drawCulture.ts`).
  *  - the tooltip over a square another city's borders take in says who holds it (`heldBy.ts`), for squares the player
@@ -62,6 +63,10 @@ export default (scope: GameScope): void => {
   scope.register(pluginArt, 'culture-icons', {
     packs: ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart', 'civ1'],
     sprites: { 'city/culture': culture },
+  });
+  scope.register(pluginArt, 'culture-buildings', {
+    packs: ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart', 'civ1'],
+    sprites: { 'city-improvements/monument': monument },
   });
   scope.register(pluginArt, 'culture-wonders', {
     packs: ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart', 'civ1'],
