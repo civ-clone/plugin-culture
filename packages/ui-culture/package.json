@@ -27,7 +27,7 @@
     "@civ-clone/base-yield-culture": "^0.1.0",
     "@civ-clone/core-city": "^0.1.28",
     "@civ-clone/core-goody-hut": "^0.1.7",
-    "@civ-clone/core-territory": "^0.1.1",
+    "@civ-clone/core-territory": "^0.1.3",
     "@civ-clone/culture": "^0.1.0",
     "@civ-clone/ui-assets": "*",
     "@civ-clone/ui-city": "*",

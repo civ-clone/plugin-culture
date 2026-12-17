@@ -38,8 +38,9 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   need them. A player's own orders are unrestricted.
 - No city is founded on a tile another player holds: not by Settlers, nor a hut's tribe, and the computer players don't
   aim for one.
-- A treaty partner's land is every tile they hold: units at peace keep out, or break the treaty as each set says, and a
-  unit caught inside when peace is made or a border grows can walk out. At war, borders don't stop anyone.
+- A treaty partner's land is every tile they hold, its waters too: units and ships at peace keep out, or break the treaty
+  as each set says, and so does a unit landing from a ship. One caught inside when peace is made or a border grows can
+  leave. At war, or with no treaty, borders don't stop anyone.
 - A hut a city's borders take in, as it's founded or as they grow, opens for its player, with whatever the set's huts
   give, and they're told of it. A barbarian city's borders scatter it.
 - Every square a player's cities hold is on its map: those it takes in as a city is founded, as its borders grow, and
@@ -54,7 +55,8 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
   Civilization V's Ancestor Worship; a follower belief, Temple Chants, whose Temples make 2 culture in each city following
   the religion, as Choral Music; and each religion's holy city makes 1 culture of its own, whoever holds it. Computer
   players want the two beliefs a little more than most.
-- The map draws each player's borders, in 2D and 3D, from each city's `territory`.
+- The map draws each player's borders, in 2D and 3D, on every tile you know, before you've found the city that holds it
+  (`holder`, core-territory's). The tooltip names its player once you've met.
 
 ## Packages
 

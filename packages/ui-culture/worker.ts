@@ -11,6 +11,7 @@ import {
   MAXIMUM_DISTANCE,
 } from '@civ-clone/culture/numbers';
 import { contribute } from '@civ-clone/ui-worker-client/contributions';
+import Tile from '@civ-clone/core-world/Tile';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
 // The hut outcomes there are words for: the sets' own, and Religion's. Any other is told as a hut opened.
@@ -36,6 +37,8 @@ const amountOf = (action: object | null): { amount?: number } => {
 // Culture's worker part, loaded in a game that has it:
 //  - another player's city shows its territory, as last seen and only on the tiles the player has seen, so its borders
 //    are drawn as the player's own are without giving away land they haven't;
+//  - each tile a player knows goes again as who holds it changes (core-territory's `holder`), so a rival's borders show
+//    on it whether or not the player has found their city;
 //  - what a city has gathered towards its next tile is its player's own: a Diplomat investigating it isn't told;
 //  - Culture is a concept in the Civilopedia, linked to the Monument, its numbers the add-on's;
 //  - a hut a city's borders take in is told to its player, with what it gave;
@@ -155,6 +158,7 @@ contribute('@civ-clone/ui-culture', {
     },
   },
   ownerOnly: { City: ['culture'] },
+  tilesChangedBy: [['territory:changed', (_viewer, tile: Tile) => [tile]]],
   // Its text says the add-on's numbers as they are (plugin-culture#5).
   civilopedia: () => [
     {

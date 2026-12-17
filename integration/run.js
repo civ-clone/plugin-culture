@@ -241,6 +241,49 @@ const checks = [
     [],
   ],
   [
+    'the page has who holds each tile the player knows, whether or not they know the city, in every game played with it',
+    [ticked, ...others.map(([, result]) => result)]
+      .concat(together === null ? [] : [together])
+      .flatMap((result) => result.holders.wrong),
+    [],
+  ],
+  [
+    'and once loaded, and after cities change hands and are destroyed',
+    [...loaded.stillWrong, ...loaded.takings.wrong],
+    [],
+  ],
+  [
+    'with cities of the player’s and of rivals changed hands and destroyed for that',
+    loaded.takings.changed,
+    3,
+  ],
+  [
+    "a rival's borders reach the page before their city is found, somewhere",
+    [ticked, ...others.map(([, result]) => result)].some(
+      (result) => result.holders.beforeTheCity > 0
+    ),
+    true,
+  ],
+  [
+    "a land unit, and a ship, that enters a stranger's borders makes contact, where the map has a place to try it",
+    [ticked, ...others.map(([, result]) => result)]
+      .concat(together === null ? [] : [together])
+      .flatMap(({ set, meetings: { land, sea } }) => [
+        ...(land === false ? [`${set} by land`] : []),
+        ...(sea === false ? [`${set} by sea`] : []),
+      ]),
+    [],
+  ],
+  [
+    'and each was put to the test, somewhere',
+    ['land', 'sea'].map((by) =>
+      [ticked, ...others.map(([, result]) => result)].some(
+        ({ meetings }) => meetings[by] === true
+      )
+    ),
+    [true, true],
+  ],
+  [
     'its territory, culture and tiles bought with gold are saved',
     ticked.saved.sort(),
     [
@@ -545,6 +588,17 @@ if (together !== null) {
 }
 process.stdout.write(
   `\nContacts made by borders: ${contactsByTerritory} (${culture.contactsByTerritory} in the first game)\n`
+);
+process.stdout.write(
+  `\nHolders and meetings: ${JSON.stringify(
+    [ticked, ...others.map(([, result]) => result)].map(
+      ({ set, holders, meetings }) => ({
+        set,
+        beforeTheCity: holders.beforeTheCity,
+        ...meetings,
+      })
+    )
+  )}\n`
 );
 process.stdout.write(
   `\nBorders: ${ticked.borders.walkedOut} moves out of a partner's land; ${ticked.borders.inPartnersLand} fighting units left standing in one at the end\n`
