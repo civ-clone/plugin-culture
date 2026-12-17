@@ -620,10 +620,8 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
         JSON.stringify(data).includes('"territory":[{')
     ),
   territorySentUnseen = (): string[] => [...unseenTerritory],
-  // The tiles of each rival city's territory, as the player last saw the city, that they have seen but the page doesn't
-  //  have by the end (plugin-culture#4): what they come to see of it is sent as they see it, not once the city is next
-  //  sent. From what the page was sent, rebuilt as the page rebuilds it.
-  territoryUnsent = (): string[] => {
+  // The first player's page as it is now, from what it was sent, rebuilt as the page rebuilds it.
+  pageNow = () => {
     const human = defaultGame.players.entries()[0],
       playerWorld = defaultGame.playerWorlds
         .entries()
@@ -631,11 +629,11 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       last = sent.map(({ channel }) => channel).lastIndexOf('gameData');
 
     if (playerWorld === undefined || last === -1) {
-      return [];
+      return null;
     }
 
     const objectMap = structuredClone(sent[last]!.data),
-      { knownUnknownCity } =
+      standIns =
         require('web-renderer/packages/worker-client/Client/standIns') as typeof import('web-renderer/packages/worker-client/Client/standIns');
 
     sent
@@ -645,12 +643,88 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
         applyDataPatches(objectMap, data, { changed: () => {} })
       );
 
+    return {
+      human,
+      playerWorld,
+      objects: (objectMap.objects ?? {}) as { [id: string]: any },
+      standIns,
+    };
+  },
+  // Who the page has holding each tile the player knows, against who does: the tiles it has wrong, and how many a rival
+  //  holds through a city the page doesn't have, whose borders it draws before the city's found.
+  holders = (): { wrong: string[]; beforeTheCity: number } => {
+    const page = pageNow(),
+      { holderOf } =
+        require('@civ-clone/core-territory/TileOwner') as typeof import('@civ-clone/core-territory/TileOwner'),
+      owners = defaultGame.extension(
+        extensionNamed('core-territory:owners')!
+      ) as any,
+      wrong: string[] = [];
+    let beforeTheCity = 0;
+
+    if (page === null) {
+      return { wrong, beforeTheCity };
+    }
+
+    page.playerWorld.entries().forEach((playerTile: any) => {
+      const tile = playerTile.tile(),
+        holder = holderOf(tile),
+        expected =
+          holder === null
+            ? null
+            : holder === page.human
+            ? holder.id()
+            : page.standIns.unknownPlayerOf(holder).id(),
+        has = page.objects[playerTile.id()]?.holder,
+        shown = has?.['#ref'] ?? has;
+
+      if (shown !== expected) {
+        wrong.push(`${where(tile)}: ${shown}, not ${expected}`);
+      }
+
+      // Named only once met, which the page goes by.
+      const met =
+          holder !== null &&
+          (holder === page.human ||
+            defaultGame.interactions
+              .getByPlayers(page.human, holder)
+              .some((found) => typeNameOf(found.constructor) === 'Contact')),
+        saysMet = page.objects[playerTile.id()]?.holderMet;
+
+      if (saysMet !== met) {
+        wrong.push(`${where(tile)}: met ${saysMet}, not ${met}`);
+      }
+
+      if (
+        holder !== null &&
+        holder !== page.human &&
+        !page.playerWorld.includes(owners.cityOf(tile).tile())
+      ) {
+        beforeTheCity++;
+      }
+    });
+
+    return { wrong, beforeTheCity };
+  },
+  // The tiles of each rival city's territory, as the player last saw the city, that they have seen but the page doesn't
+  //  have by the end (plugin-culture#4): what they come to see of it is sent as they see it, not once the city is next
+  //  sent. From what the page was sent, rebuilt as the page rebuilds it.
+  territoryUnsent = (): string[] => {
+    const page = pageNow();
+
+    if (page === null) {
+      return [];
+    }
+
+    const { human, playerWorld, objects, standIns } = page,
+      { knownUnknownCity } = standIns;
+
     return defaultGame.cities
       .entries()
       .filter((city) => city.player() !== human)
       .flatMap((city) => {
         const standIn = knownUnknownCity(city) as any,
-          onPage = objectMap.objects?.[standIn?.id()];
+          onPage = objects[standIn?.id()];
 
         if (standIn === undefined || onPage === undefined) {
           return [];
@@ -696,7 +770,7 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
   // Contact first made by a unit's move with a player none of whose units stand on or beside it, but who holds the
   //  land it stands on or beside: contact made by borders (plugin-culture#13).
   contacts = { territory: 0 },
-  // Moves by a land unit that fights onto land a treaty partner holds, from somewhere that partner doesn't hold, with
+  // Moves by a land unit or a ship that fights onto a tile a treaty partner holds, from somewhere that partner doesn't hold, with
   //  the treaty still in force afterwards: each one a unit walking into a partner's borders without breaking the
   //  treaty, which the rules should never allow (civ-clone/web-renderer#1972). A move that breaks the treaty ends it,
   //  and isn't one. And the moves out of a partner's land by a unit that was inside it.
@@ -714,17 +788,163 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
         other as never
       ) === TreatyLevel.Peace;
   },
-  // Whether a unit is one the treaty rules keep out: a land unit that fights, as base-unit-lifecycle's `treatyPartner`
-  //  asks.
+  // Whether a unit is one the treaty rules keep out: a land unit or a ship that fights, as base-unit-lifecycle's
+  //  `treatyPartner` asks.
   keptOut = async () => {
     const { isA } = await import('@civ-clone/core-unit/traits'),
       { default: Land } = await import('@civ-clone/base-unit-type-land/Land'),
+      { default: Naval } = await import(
+        '@civ-clone/base-unit-type-naval/Naval'
+      ),
       { default: NonCombatant } = await import(
         '@civ-clone/base-unit-trait-non-combatant/NonCombatant'
       );
 
     return (unit: any): boolean =>
-      isA(unit, Land) && !unit.hasTrait(NonCombatant);
+      (isA(unit, Land) || isA(unit, Naval)) && !unit.hasTrait(NonCombatant);
+  },
+  // Contact made by a unit's step into the borders of a player its own has never met, none of whose units are near: a
+  //  land unit's, and a ship's (civ-clone/web-renderer, Dom's rule: entering borders makes contact, by land or sea).
+  //  Made here, in the game as it ended, between two players who still haven't met: Civ1 remembers who has, so a pair
+  //  can't be made strangers again. `null` where none are left, or the map has no such place.
+  meetings = async (): Promise<{
+    land: boolean | null;
+    sea: boolean | null;
+  }> => {
+    const { holderOf } = await import('@civ-clone/core-territory/TileOwner'),
+      { Move } = await import('@civ-clone/library-unit/Actions'),
+      { default: Contact } = await import(
+        '@civ-clone/base-diplomacy-interaction-contact/Contact'
+      ),
+      { Sail, Warrior } = await import('@civ-clone/library-unit/Units'),
+      between = (one: any, other: any): any[] =>
+        defaultGame.interactions.getByPlayers(one, other) as any[],
+      met = (one: any, other: any): boolean =>
+        between(one, other).some((found) => found instanceof Contact),
+      step = (UnitType: any, water: boolean): boolean | null => {
+        const map = defaultGame.cities.entries()[0]!.tile().map() as any;
+
+        for (const to of map.entries()) {
+          const holder = holderOf(to);
+
+          if (
+            holder === null ||
+            to.isWater() !== water ||
+            defaultGame.cities.getByTile(to) !== null
+          ) {
+            continue;
+          }
+
+          const from = to
+              .getNeighbours()
+              .find(
+                (tile: any) =>
+                  tile.isWater() === water &&
+                  holderOf(tile) === null &&
+                  defaultGame.units.getByTile(tile).length === 0
+              ),
+            player = defaultGame.players
+              .entries()
+              .find(
+                (candidate: any) =>
+                  candidate !== holder &&
+                  !met(candidate, holder) &&
+                  defaultGame.cities.getByPlayer(candidate).length > 0
+              ) as any,
+            near = [to, ...to.getNeighbours()];
+
+          if (
+            from === undefined ||
+            player === undefined ||
+            near.some((tile: any) =>
+              defaultGame.units
+                .getByTile(tile)
+                .some((unit: any) => unit.player() === holder)
+            )
+          ) {
+            continue;
+          }
+
+          const unit = new UnitType(
+            null,
+            player,
+            from,
+            defaultGame.rules,
+            defaultGame.transports
+          );
+
+          unit.moves().set(unit.movement().value());
+
+          const move = unit
+            .actions(to)
+            .find((action: any) => action instanceof Move);
+
+          if (move === undefined) {
+            unit.destroy();
+
+            continue;
+          }
+
+          move.perform();
+
+          return unit.tile() === to && met(player, holder);
+        }
+
+        return null;
+      };
+
+    return { land: step(Warrior, false), sea: step(Sail, true) };
+  },
+  // What the page still has wrong of who holds what once the game has sent what it had waiting, as it plays on: it
+  //  sends nothing while a turn's end is being handled.
+  stillWrong = async (): Promise<string[]> => {
+    let wrong: string[] = [];
+
+    await until(() => {
+      ({ wrong } = holders());
+
+      return wrong.length === 0;
+    }, 300);
+
+    return wrong;
+  },
+  // Cities changing hands, after everything else is measured: one rival's city on tiles the first player knows passed to
+  //  another rival, the next destroyed, and one of the player's own lost. How many were, and what the page then has
+  //  wrong of who holds what.
+  takings = async (): Promise<{ changed: number; wrong: string[] }> => {
+    const owners = defaultGame.extension(
+        extensionNamed('core-territory:owners')!
+      ) as any,
+      [human, ...others] = defaultGame.players.entries() as any[],
+      known = defaultGame.playerWorlds
+        .entries()
+        .find((candidate: any) => candidate.player() === human) as any,
+      inSight = (city: any): boolean =>
+        !city.destroyed() &&
+        owners.tilesOf(city).some((tile: any) => known.includes(tile)),
+      taker = (player: any): any =>
+        others.find(
+          (other) =>
+            other !== player && defaultGame.cities.getByPlayer(other).length > 0
+        ),
+      rivals = others
+        .flatMap((player) => defaultGame.cities.getByPlayer(player))
+        .filter(inSight),
+      own = defaultGame.cities.getByPlayer(human).filter(inSight);
+    let changed = 0;
+
+    for (const [city, done] of [
+      [own[0], (city: any) => city.transfer(taker(human))],
+      [rivals[0], (city: any) => city.transfer(taker(city.player()))],
+      [own[1] ?? rivals[1], (city: any) => city.destroy()],
+    ] as [any, (city: any) => void][]) {
+      if (city !== undefined && taker(city.player()) !== undefined) {
+        done(city);
+        changed++;
+      }
+    }
+
+    return { changed, wrong: await stillWrong() };
   },
   // Units of a fighting kind standing on a treaty partner's held land: there when peace was made, or a border grew
   //  over them, as the rules allow. Said, not checked.
@@ -1350,6 +1570,8 @@ new Game(
       territorySent: territorySent(),
       territorySentUnseen: territorySentUnseen(),
       territoryUnsent: territoryUnsent(),
+      holders: scenario === 'ticked' ? holders() : null,
+      meetings: scenario === 'ticked' ? await meetings() : null,
       turnsPlayed: turns,
       players: defaultGame.players
         .entries()
@@ -1414,9 +1636,11 @@ new Game(
     glueBeliefsAtLoad,
     atLoad,
     later: culture(),
+    stillWrong: present().monument ? await stillWrong() : null,
     workerErrors: workerErrors(),
     addOnErrors: addOnErrors(),
     aiFailures,
+    takings: present().monument ? await takings() : null,
   });
 })().catch((error: Error) => {
   process.stdout.write(

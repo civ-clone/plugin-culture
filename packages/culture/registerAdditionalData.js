@@ -3,16 +3,19 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.getAdditionalData = exports.cityCulture = void 0;
+exports.register = exports.getAdditionalData = exports.hasMetHolder = exports.cityCulture = void 0;
 const AdditionalDataRegistry_1 = require("@civ-clone/core-data-object/AdditionalDataRegistry");
 const AdditionalData_1 = __importDefault(require("@civ-clone/core-data-object/AdditionalData"));
 const City_1 = __importDefault(require("@civ-clone/core-city/City"));
+const Contact_1 = __importDefault(require("@civ-clone/base-diplomacy-interaction-contact/Contact"));
 const CultureStore_1 = require("@civ-clone/base-yield-culture/CultureStore");
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const registerRules_1 = require("./registerRules");
+const PlayerTile_1 = __importDefault(require("@civ-clone/core-player-world/PlayerTile"));
 const cost_1 = require("./lib/cost");
 const numbers_1 = require("./numbers");
 const purchases_1 = require("./lib/purchases");
+const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
 /** A city's culture, as a client shows it. */
 const cityCulture = (city, game = defaultGame_1.defaultGame) => {
     var _a, _b;
@@ -36,9 +39,23 @@ const cityCulture = (city, game = defaultGame_1.defaultGame) => {
     };
 };
 exports.cityCulture = cityCulture;
-/** Each of the player's cities' culture, as `culture`. */
+/**
+ * Whether `player` has met whoever holds the tile, or holds it themself: its borders are drawn either way, but a client
+ *  is only to name a player once met. `false` where no one holds it.
+ */
+const hasMetHolder = (playerTile, game = defaultGame_1.defaultGame) => {
+    const player = playerTile.player(), holder = game.extension(TileOwner_1.tileOwners).ownerOf(playerTile.tile());
+    return (holder !== null &&
+        (holder === player ||
+            game.interactions
+                .getByPlayers(player, holder)
+                .some((interaction) => interaction instanceof Contact_1.default)));
+};
+exports.hasMetHolder = hasMetHolder;
+/** Each of the player's cities' culture, as `culture`, and of each tile they know, `holderMet`. */
 const getAdditionalData = (game = defaultGame_1.defaultGame) => [
     new AdditionalData_1.default(City_1.default, 'culture', (city) => (0, exports.cityCulture)(city, game)),
+    new AdditionalData_1.default(PlayerTile_1.default, 'holderMet', (playerTile) => (0, exports.hasMetHolder)(playerTile, game)),
 ];
 exports.getAdditionalData = getAdditionalData;
 const register = (game = defaultGame_1.defaultGame, additionalDataRegistry = AdditionalDataRegistry_1.instance) => additionalDataRegistry.register(...(0, exports.getAdditionalData)(game));

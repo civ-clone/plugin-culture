@@ -15,7 +15,7 @@ import hilltopStatue from './art/wonders/hilltopstatue.png';
 import marbleTemple from './art/wonders/marbletemple.png';
 import drawCulture, { CULTURE_DRAWING_VERSION } from './drawCulture';
 import { landmarkLooks } from '@civ-clone/ui-map/lib/landmarkLooks';
-import { City } from '@civ-clone/ui-protocol/types';
+import { City, Player } from '@civ-clone/ui-protocol/types';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import heldByRows from './heldBy';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
@@ -36,7 +36,7 @@ import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
  *    has seen, as the map asks only of those.
  *  - the city screen's map shows every tile the city could come to hold, marks each it could buy with gold with its
  *    price, and a click on one buys it once the player says so (`buyTiles.ts`); the Culture section says so.
- * The borders themselves are the map's own, drawn from each city's `territory`.
+ * The borders themselves are the map's own, drawn from who holds each tile (`holder`).
  * Everything is registered through `scope`, so it goes when the game is left.
  */
 export default (scope: GameScope): void => {
@@ -53,8 +53,8 @@ export default (scope: GameScope): void => {
   scope.register(playerActions, 'BuyTile', { panel: 'elsewhere' });
   scope.register(squareTooltipRows, 'culture', {
     order: 10,
-    rows: heldByRows<City>({
-      player: (city) => playerName(city.player),
+    rows: heldByRows<City, Player>({
+      player: playerName,
       city: cityNameText,
     }),
   });

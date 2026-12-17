@@ -95,7 +95,7 @@ export const unusableTiles = (
       (tile) =>
         tile.id !== city.tile.id && !held.has(key(tile)) && !own.has(key(tile))
     )
-    .map(({ x, y }) => {
+    .map(({ x, y, holder: player }) => {
       const holder = rivals.get(`${x},${y}`);
 
       return {
@@ -103,7 +103,10 @@ export const unusableTiles = (
         y,
         reason:
           holder === undefined
-            ? t('City.culture.outsideBorders')
+            ? // A rival's city the player hasn't found.
+              player && player.id !== city.player.id
+              ? t('City.culture.heldByRival')
+              : t('City.culture.outsideBorders')
             : t('City.culture.heldBy', { city: holder, ...asText }),
       };
     });

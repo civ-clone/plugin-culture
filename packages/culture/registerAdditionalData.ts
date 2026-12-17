@@ -4,13 +4,17 @@ import {
 } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Game from '@civ-clone/core-game/Game';
 import { cultureStores } from '@civ-clone/base-yield-culture/CultureStore';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { canGrow } from './registerRules';
+import Player from '@civ-clone/core-player/Player';
+import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import { nextTileCost } from './lib/cost';
 import { MAXIMUM_DISTANCE } from './numbers';
 import { seenPurchases } from './lib/purchases';
+import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 
 /** A city's culture, as a client shows it. */
 export type CityCulture = {
@@ -52,7 +56,27 @@ export const cityCulture = (
   };
 };
 
-/** Each of the player's cities' culture, as `culture`. */
+/**
+ * Whether `player` has met whoever holds the tile, or holds it themself: its borders are drawn either way, but a client
+ *  is only to name a player once met. `false` where no one holds it.
+ */
+export const hasMetHolder = (
+  playerTile: PlayerTile,
+  game: Game = defaultGame
+): boolean => {
+  const player: Player = playerTile.player(),
+    holder = game.extension(tileOwners).ownerOf(playerTile.tile());
+
+  return (
+    holder !== null &&
+    (holder === player ||
+      game.interactions
+        .getByPlayers(player, holder)
+        .some((interaction) => interaction instanceof Contact))
+  );
+};
+
+/** Each of the player's cities' culture, as `culture`, and of each tile they know, `holderMet`. */
 export const getAdditionalData = (
   game: Game = defaultGame
 ): AdditionalData[] => [
@@ -60,6 +84,9 @@ export const getAdditionalData = (
     City,
     'culture',
     (city: City): CityCulture => cityCulture(city, game)
+  ),
+  new AdditionalData(PlayerTile, 'holderMet', (playerTile: PlayerTile) =>
+    hasMetHolder(playerTile, game)
   ),
 ];
 

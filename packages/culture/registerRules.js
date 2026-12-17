@@ -71,6 +71,8 @@ const Culture_1 = __importDefault(require("@civ-clone/base-yield-culture/Culture
 const Description_1 = __importDefault(require("@civ-clone/core-rule/Description"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const Priorities_1 = require("@civ-clone/core-rule/Priorities");
+const Contact_1 = __importDefault(require("@civ-clone/base-diplomacy-interaction-contact/Contact"));
+const Created_2 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Interaction/Created"));
 const MakesContact_1 = __importDefault(require("@civ-clone/library-diplomacy/Rules/Unit/MakesContact"));
 const Monument_1 = __importDefault(require("@civ-clone/base-city-improvement-monument/Monument"));
 const Palace_1 = __importDefault(require("@civ-clone/base-city-improvement-palace/Palace"));
@@ -137,6 +139,11 @@ const register = (game) => {
             game.rules.process(TileReassigned_1.default, workedTile.city(), workedTile.tile());
         });
     }), 
+    // Has a city's tiles sent again: one taken takes its tiles, which stay its own, so nothing else says they're another
+    //  player's now.
+    changedHands = (city) => owners
+        .tilesOf(city)
+        .forEach((tile) => game.engine.emit('territory:changed', tile)), 
     // A city that holds no tile holds its first: one founded before the game had territory, as one loaded from a save
     //  made before Culture was ticked would be, if a set could add it.
     ensureFounded = (city) => {
@@ -241,6 +248,7 @@ const register = (game) => {
     //  any of theirs. First, before a set's rules give its citizens tiles to work, so they can take the ones freed.
     new Captured_1.default('culture:city/captured/territory', new Priorities_1.High(), new Effect_1.default((city) => {
         releaseHeldTiles();
+        changedHands(city);
         // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
             (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
@@ -249,6 +257,7 @@ const register = (game) => {
     // And so does one that changes hands otherwise, in a civil war.
     new Transferred_1.default('culture:city/transferred/territory', new Priorities_1.High(), new Effect_1.default((city) => {
         releaseHeldTiles();
+        changedHands(city);
         // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
             (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
@@ -288,6 +297,11 @@ const register = (game) => {
     new MakesContact_1.default('culture:unit/makes-contact/territory', new Effect_1.default((unit) => Array.from(new Set([unit.tile(), ...unit.tile().getNeighbours()]
         .map((tile) => owners.ownerOf(tile))
         .filter((holder) => holder !== null && holder !== unit.player()))))), 
+    // Two who meet can name each other on the tiles they hold (`holderMet`), so those are sent again.
+    new Created_2.default('culture:interaction/created/met', new Criterion_1.default((interaction) => interaction instanceof Contact_1.default), new Effect_1.default((interaction) => interaction
+        .players()
+        .flatMap((player) => game.cities.getByPlayer(player))
+        .forEach(changedHands))), 
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
     new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => tile === city.tile() || owners.ownerOf(tile) === city.player())), 
     // No city is founded on a tile another player holds (civ-clone/web-renderer#1973): Settlers, a hut's tribe, and the

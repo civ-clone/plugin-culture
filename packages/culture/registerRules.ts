@@ -72,6 +72,9 @@ import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import { High, Low } from '@civ-clone/core-rule/Priorities';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import InteractionCreated from '@civ-clone/core-diplomacy/Rules/Interaction/Created';
+import Interaction from '@civ-clone/core-diplomacy/Interaction';
 import MakesContact from '@civ-clone/library-diplomacy/Rules/Unit/MakesContact';
 import Monument from '@civ-clone/base-city-improvement-monument/Monument';
 import Palace from '@civ-clone/base-city-improvement-palace/Palace';
@@ -190,6 +193,12 @@ export const register = (game: Game): void => {
             );
           });
         }),
+    // Has a city's tiles sent again: one taken takes its tiles, which stay its own, so nothing else says they're another
+    //  player's now.
+    changedHands = (city: City): void =>
+      owners
+        .tilesOf(city)
+        .forEach((tile) => game.engine.emit('territory:changed', tile)),
     // A city that holds no tile holds its first: one founded before the game had territory, as one loaded from a save
     //  made before Culture was ticked would be, if a set could add it.
     ensureFounded = (city: City): void => {
@@ -367,6 +376,7 @@ export const register = (game: Game): void => {
       new High(),
       new Effect((city: City): void => {
         releaseHeldTiles();
+        changedHands(city);
         // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
           reveal(game, city.player(), owners.tilesOf(city));
@@ -379,6 +389,7 @@ export const register = (game: Game): void => {
       new High(),
       new Effect((city: City): void => {
         releaseHeldTiles();
+        changedHands(city);
         // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
           reveal(game, city.player(), owners.tilesOf(city));
@@ -440,6 +451,19 @@ export const register = (game: Game): void => {
               )
           )
         )
+      )
+    ),
+    // Two who meet can name each other on the tiles they hold (`holderMet`), so those are sent again.
+    new InteractionCreated(
+      'culture:interaction/created/met',
+      new Criterion(
+        (interaction: Interaction): boolean => interaction instanceof Contact
+      ),
+      new Effect((interaction: Interaction): void =>
+        interaction
+          .players()
+          .flatMap((player) => game.cities.getByPlayer(player))
+          .forEach(changedHands)
       )
     ),
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.

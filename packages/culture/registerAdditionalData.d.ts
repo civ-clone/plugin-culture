@@ -2,6 +2,7 @@ import { AdditionalDataRegistry } from '@civ-clone/core-data-object/AdditionalDa
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
 import Game from '@civ-clone/core-game/Game';
+import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 /** A city's culture, as a client shows it. */
 export type CityCulture = {
   /** What it has gathered towards its next tile. */
@@ -24,7 +25,15 @@ export type CityCulture = {
 };
 /** A city's culture, as a client shows it. */
 export declare const cityCulture: (city: City, game?: Game) => CityCulture;
-/** Each of the player's cities' culture, as `culture`. */
+/**
+ * Whether `player` has met whoever holds the tile, or holds it themself: its borders are drawn either way, but a client
+ *  is only to name a player once met. `false` where no one holds it.
+ */
+export declare const hasMetHolder: (
+  playerTile: PlayerTile,
+  game?: Game
+) => boolean;
+/** Each of the player's cities' culture, as `culture`, and of each tile they know, `holderMet`. */
 export declare const getAdditionalData: (game?: Game) => AdditionalData[];
 export declare const register: (
   game?: Game,

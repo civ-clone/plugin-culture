@@ -233,10 +233,16 @@ describe('culture: borders', (): void => {
 
     game.workedTiles.register(new WorkedTile(tile, kept));
 
+    const told: Tile[] = [];
+
+    game.engine.on('territory:changed', (changed: Tile) => told.push(changed));
+
     lost.transfer(second);
 
     expect(owners.ownerOf(tile)).to.equal(second);
     expect(game.workedTiles.getByTile(tile)).to.equal(null);
+    // Each is said to have changed, so that those who know it are told whose it is now.
+    expect(told).to.include.members([...owners.tilesOf(lost)]);
   });
 
   it("should free a city's tiles from the old player's cities before a set's rules, registered first, give its new player's citizens tiles", async (): Promise<void> => {

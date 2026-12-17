@@ -41,6 +41,7 @@ i18next.addResources('en', 'default', {
   )}culture a turn.`,
   // The tooltip over a square another city's borders take in: "Held by: Caesar (Rome)".
   'SquareTooltip.held-by': 'Held by',
+  'SquareTooltip.held-by-unmet': "a civilization you haven't met",
   'SquareTooltip.held-by-city': '{{- leader}} ({{- city}})',
   'City.culture.title': 'Culture',
   'City.culture.tiles_one': 'Holds {{count, number}} tile',
@@ -62,6 +63,7 @@ i18next.addResources('en', 'default', {
   // Why the city can't work one of its own tiles: a rival's city's borders hold it, said as the city's map says who
   //  holds a tile beyond the city's own, or its own don't reach it yet.
   'City.culture.heldBy': "held by {{- city}}, a rival's city",
+  'City.culture.heldByRival': "within a rival's borders",
   'City.culture.outsideBorders': "outside the city's borders",
   // A tile in the question: told apart from others of its terrain by where it is.
   'City.culture.tileName': '{{- terrain}} tile at {{x, number}}, {{y, number}}',
