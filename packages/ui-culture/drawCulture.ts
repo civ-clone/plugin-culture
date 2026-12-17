@@ -8,6 +8,8 @@ import { line, solid } from '@civ-clone/ui-client/lib/drawnIcons';
 export const CULTURE_DRAWING_VERSION = '2';
 
 export const drawCulture = (context: CanvasRenderingContext2D): void => {
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
   // The stem and the flag, each bright over a dark edge, so they show on any ground.
   (
     [
