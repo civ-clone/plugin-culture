@@ -176,6 +176,21 @@ describe('culture: buying tiles with gold', (): void => {
     expect(offer()).to.be.instanceOf(BuyTile);
   });
 
+  it('should show its player the tiles beside one it buys, at once', async (): Promise<void> => {
+    // What founding the city shows: its borders and the ring round them.
+    const { world, playerWorld, offer } = await setUp(
+        60,
+        undefined,
+        (tile) => Math.abs(tile.x() - 5) <= 2 && Math.abs(tile.y() - 5) <= 2
+      ),
+      beside = [4, 5, 6].map((x) => world.get(x, 8));
+
+    expect(beside.some((tile) => playerWorld.includes(tile))).to.equal(false);
+    expect(offer()!.buy(world.get(5, 7), 50)).to.equal(true);
+    expect(beside.every((tile) => playerWorld.includes(tile))).to.equal(true);
+    expect(playerWorld.entries().length).to.equal(28);
+  });
+
   it("should refuse a tile its player hasn't the gold for, at the price it was offered, and say so", async (): Promise<void> => {
     const { game, world, city, treasury, offer } = await setUp(40),
       told: unknown[][] = [];

@@ -8,6 +8,7 @@ import GoodyHutAction from '@civ-clone/core-goody-hut/Action';
 import HutAction from '@civ-clone/core-goody-hut/Rules/Action';
 import { Land } from '@civ-clone/core-terrain/Types';
 import Player from '@civ-clone/core-player/Player';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import Tile from '@civ-clone/core-world/Tile';
 import Tiles from '@civ-clone/core-city/Rules/Tiles';
@@ -121,6 +122,20 @@ describe('culture: huts under borders', (): void => {
     expect(claimed[0][2]).to.be.instanceOf(Treasure);
     // With no unit on it as it opened.
     expect(claimed[0][3]).to.deep.equal([]);
+  });
+
+  it('should leave a hut on the ring of tiles its player sees past the borders (web-renderer#2333)', async (): Promise<void> => {
+    const { game, world, first, given, hutOn, addCity } = await setUp(),
+      playerWorld = new PlayerWorld(first, world, game.rules),
+      tile = world.get(5, 7);
+
+    game.playerWorlds.register(playerWorld);
+    hutOn(tile);
+    addCity(world.get(5, 5), first);
+
+    expect(playerWorld.includes(tile)).to.equal(true);
+    expect(given.length).to.equal(0);
+    expect(game.goodyHuts.getByTile(tile) === null).to.equal(false);
   });
 
   it('should open a hut its borders grow over, and leave one beyond them', async (): Promise<void> => {

@@ -37,8 +37,9 @@ export declare const nextTile: (game: Game, city: City) => Tile | null;
  */
 export declare const found: (game: Game, city: City) => void;
 /**
- * `player` sees `tiles`, which its cities hold (plugin-culture#14): a square its borders take in is on its map, as in
- *  Civilization V. Only squares not seen before are told of. A player with no map, as the barbarians may be, sees none.
+ * `player` sees `tiles`, which its cities hold (plugin-culture#14), and the ring of tiles round them
+ *  (web-renderer#2333): a player sees one tile past its borders, as in Civilization V. Only tiles not seen before are
+ *  told of, each once. A player with no map, as the barbarians may be, sees none.
  */
 export declare const reveal: (
   game: Game,

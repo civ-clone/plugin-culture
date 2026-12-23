@@ -108,8 +108,9 @@ const found = (game, city) => {
 };
 exports.found = found;
 /**
- * `player` sees `tiles`, which its cities hold (plugin-culture#14): a square its borders take in is on its map, as in
- *  Civilization V. Only squares not seen before are told of. A player with no map, as the barbarians may be, sees none.
+ * `player` sees `tiles`, which its cities hold (plugin-culture#14), and the ring of tiles round them
+ *  (web-renderer#2333): a player sees one tile past its borders, as in Civilization V. Only tiles not seen before are
+ *  told of, each once. A player with no map, as the barbarians may be, sees none.
  */
 const reveal = (game, player, tiles) => {
     const playerWorld = game.playerWorlds
@@ -118,7 +119,7 @@ const reveal = (game, player, tiles) => {
     if (playerWorld === undefined) {
         return;
     }
-    const unseen = tiles.filter((tile) => !playerWorld.includes(tile));
+    const seen = new Set(tiles.flatMap((tile) => [tile, ...tile.getNeighbours()])), unseen = Array.from(seen).filter((tile) => !playerWorld.includes(tile));
     if (unseen.length > 0) {
         playerWorld.register(...unseen);
     }
