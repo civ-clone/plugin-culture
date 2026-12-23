@@ -8,6 +8,7 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import Tiles from '@civ-clone/core-city/Rules/Tiles';
 import VisibilityChanged from '@civ-clone/core-player-world/Rules/Player/VisibilityChanged';
+import Tile from '@civ-clone/core-world/Tile';
 import Tileset from '@civ-clone/core-world/Tileset';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import World from '@civ-clone/core-world/World';
@@ -46,12 +47,19 @@ const setUp = async () => {
     player = new Player(game.rules),
     playerWorld = new PlayerWorld(player, world, game.rules),
     owners = game.extension(tileOwners),
-    // Whether `player` sees every tile its cities hold.
-    seesAll = (): boolean =>
-      game.cities
-        .getByPlayer(player)
-        .flatMap((city) => owners.tilesOf(city))
-        .every((tile) => playerWorld.includes(tile));
+    // Every tile `player`'s cities hold, and those beside them.
+    bordersAndRing = (): Set<Tile> =>
+      new Set(
+        game.cities
+          .getByPlayer(player)
+          .flatMap((city) => owners.tilesOf(city))
+          .flatMap((tile) => [tile, ...tile.getNeighbours()])
+      ),
+    // Whether `player` sees all of those, and nothing further out.
+    seesRing = (): boolean =>
+      Array.from(bordersAndRing()).every((tile) =>
+        playerWorld.includes(tile)
+      ) && playerWorld.entries().length === bordersAndRing().size;
 
   game.playerWorlds.register(playerWorld);
 
@@ -66,12 +74,12 @@ const setUp = async () => {
     )
   );
 
-  return { game, world, player, playerWorld, owners, seesAll, told };
+  return { game, world, player, playerWorld, owners, seesRing, told };
 };
 
-describe('culture: claimed squares are seen', (): void => {
-  it('should show a player the squares its city holds as it is founded, and those it buys', async (): Promise<void> => {
-    const { game, world, player, playerWorld, owners, seesAll, told } =
+describe('culture: claimed tiles, and the ring round them, are seen', (): void => {
+  it('should show a player one tile past its borders as its city is founded, and as they grow (web-renderer#2333)', async (): Promise<void> => {
+    const { game, world, player, playerWorld, owners, seesRing, told } =
         await setUp(),
       city = new City(
         player,
@@ -84,7 +92,7 @@ describe('culture: claimed squares are seen', (): void => {
     game.cities.register(city);
 
     expect(owners.tilesOf(city).length).to.equal(9);
-    expect(seesAll()).to.equal(true);
+    expect(seesRing()).to.equal(true);
 
     const held = owners.tilesOf(city).length;
 
@@ -92,16 +100,15 @@ describe('culture: claimed squares are seen', (): void => {
     game.rules.process(TurnStart, player);
 
     expect(owners.tilesOf(city).length).to.equal(held + 1);
-    expect(seesAll()).to.equal(true);
-    expect(playerWorld.entries().length).to.equal(held + 1);
+    expect(seesRing()).to.equal(true);
     // Each told of once.
     expect(Array.from(told.values()).every((count) => count === 1)).to.equal(
       true
     );
-    expect(told.size).to.equal(held + 1);
+    expect(told.size).to.equal(playerWorld.entries().length);
   });
 
-  it('should show a player the squares of a city it takes, at once', async (): Promise<void> => {
+  it('should show a player the tiles of a city it takes, and the ring round them, at once', async (): Promise<void> => {
     const { game, world, player, playerWorld, owners } = await setUp(),
       other = new Player(game.rules),
       city = new City(
@@ -123,10 +130,13 @@ describe('culture: claimed squares are seen', (): void => {
       owners.tilesOf(city).every((tile) => playerWorld.includes(tile))
     ).to.equal(true);
     expect(owners.tilesOf(city).length).to.equal(9);
+    // 3 by 3, and the ring: 5 by 5.
+    expect(playerWorld.entries().length).to.equal(25);
   });
 
-  it('should show a player at its turn’s start the squares its cities hold that it hasn’t seen', async (): Promise<void> => {
-    const { game, world, player, playerWorld, owners, seesAll } = await setUp(),
+  it('should show a player at its turn’s start the tiles its cities hold, and those beside them, that it hasn’t seen', async (): Promise<void> => {
+    const { game, world, player, playerWorld, owners, seesRing } =
+        await setUp(),
       city = new City(
         player,
         world.get(5, 5),
@@ -137,8 +147,8 @@ describe('culture: claimed squares are seen', (): void => {
 
     game.cities.register(city);
 
-    // As a city taken from another player would hold squares its new player hasn't seen.
-    const far = world.get(5, 7);
+    // As a city taken from another player would hold tiles its new player hasn't seen.
+    const far = world.get(5, 8);
 
     owners.claim(far, city);
 
@@ -146,7 +156,21 @@ describe('culture: claimed squares are seen', (): void => {
 
     game.rules.process(TurnStart, player);
 
-    expect(seesAll()).to.equal(true);
+    expect(seesRing()).to.equal(true);
+  });
+
+  it('should leave another player’s map as it was', async (): Promise<void> => {
+    const { game, world, player, playerWorld } = await setUp(),
+      other = new Player(game.rules),
+      otherWorld = new PlayerWorld(other, world, game.rules);
+
+    game.playerWorlds.register(otherWorld);
+    game.cities.register(
+      new City(player, world.get(5, 5), 'City', game.rules, game.workedTiles)
+    );
+
+    expect(playerWorld.entries().length).to.equal(25);
+    expect(otherWorld.entries().length).to.equal(0);
   });
 
   it('should show nothing to a player with no map, and not fail', async (): Promise<void> => {
