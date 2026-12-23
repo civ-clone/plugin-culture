@@ -377,7 +377,7 @@ export const register = (game: Game): void => {
       new Effect((city: City): void => {
         releaseHeldTiles();
         changedHands(city);
-        // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
+        // Its tiles are its new player's, on their map at once with those beside them: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
           reveal(game, city.player(), owners.tilesOf(city));
         }
@@ -390,7 +390,7 @@ export const register = (game: Game): void => {
       new Effect((city: City): void => {
         releaseHeldTiles();
         changedHands(city);
-        // Its squares are its new player's, on their map at once: before the set's rules give its citizens tiles.
+        // Its tiles are its new player's, on their map at once with those beside them: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
           reveal(game, city.player(), owners.tilesOf(city));
         }
@@ -410,7 +410,7 @@ export const register = (game: Game): void => {
           .filter((city) => !city.destroyed())
           .forEach((city) => ensureFounded(city));
         cities.forEach((city) => grow(city));
-        // Every square their cities hold is on their map: one taken with a city, or held in a save from before.
+        // Every tile their cities hold, and those beside them, are on their map: any still unseen are seen now.
         cities.forEach((city) => reveal(game, player, owners.tilesOf(city)));
         // A hut still standing in this player's borders opens for them: one taken in before huts opened, in a save
         //  from then.
@@ -569,9 +569,9 @@ export const register = (game: Game): void => {
   // A game loaded from a save (the engine's `game:loaded`, after its state is back and before anyone moves) is put
   //  right at once, not at its next turn's start, as a load doesn't start one: a save from before Culture had a rule
   //  has its cities' territory, its players' maps of what they hold, and no city working a tile its player doesn't
-  //  hold (plugin-culture#9, #20). A save made with all of these does nothing here. A hut its cities' new territory
-  //  takes in opens at its player's next turn start, as one in a save from before huts opened does, not during the
-  //  load.
+  //  hold (plugin-culture#9, #20). One from before the ring round its borders was seen has it seen now (web-renderer
+  //  #2333). A save made with all of these does nothing here. A hut its cities' new territory takes in opens at its
+  //  player's next turn start, as one in a save from before huts opened does, not during the load.
   game.engine.on('game:loaded', (): void => {
     const cities = game.cities.entries().filter((city) => !city.destroyed());
 

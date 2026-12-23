@@ -159,6 +159,29 @@ describe('culture: claimed tiles, and the ring round them, are seen', (): void =
     expect(seesRing()).to.equal(true);
   });
 
+  it('should show the ring as a game saved before it was seen loads', async (): Promise<void> => {
+    const { game, world, player, playerWorld, owners, seesRing } =
+        await setUp(),
+      city = new City(
+        player,
+        world.get(5, 5),
+        'City',
+        game.rules,
+        game.workedTiles
+      ),
+      far = world.get(5, 8);
+
+    game.cities.register(city);
+    owners.claim(far, city);
+    playerWorld.register(far);
+
+    expect(seesRing()).to.equal(false);
+
+    game.engine.emit('game:loaded');
+
+    expect(seesRing()).to.equal(true);
+  });
+
   it('should leave another player’s map as it was', async (): Promise<void> => {
     const { game, world, player, playerWorld } = await setUp(),
       other = new Player(game.rules),
