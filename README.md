@@ -53,7 +53,7 @@ rules (civ-clone/web-renderer#1977). Its numbers are Civilization V's, at the se
 - With Religion ticked too, a glue package joins the game (`@civ-clone/culture-religion`, through the plugin loader's
   `when`, so neither add-on needs the other): a pantheon belief, Ancestor Tales, whose Shrines each make 1 culture, as
   Civilization V's Ancestor Worship; a follower belief, Temple Chants, whose Temples make 2 culture in each city following
-  the religion, as Choral Music; and each religion's holy city makes 1 culture of its own, whoever holds it. Computer
+  the religion, as Choral Music; and each religion's holy city makes 1 culture of its own, whoever holds it, until a Great Prophet extinguishes it. Computer
   players want the two beliefs a little more than most.
 - The map draws each player's borders, in 2D and 3D, on every tile you know, before you've found the city that holds it
   (`holder`, core-territory's). The tooltip names its player once you've met.

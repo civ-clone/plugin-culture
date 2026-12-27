@@ -651,22 +651,34 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
     };
   },
   // Who the page has holding each tile the player knows, against who does: the tiles it has wrong, and how many a rival
-  //  holds through a city the page doesn't have, whose borders it draws before the city's found.
-  holders = (): { wrong: string[]; beforeTheCity: number } => {
+  //  holds through a city the page doesn't have, whose borders it draws before the city's found. A tile seen this moment
+  //  isn't on the page until the next patch: those it doesn't have yet are `unsent`, for `sentSince`.
+  holders = (): {
+    wrong: string[];
+    unsent: string[];
+    beforeTheCity: number;
+  } => {
     const page = pageNow(),
       { holderOf } =
         require('@civ-clone/core-territory/TileOwner') as typeof import('@civ-clone/core-territory/TileOwner'),
       owners = defaultGame.extension(
         extensionNamed('core-territory:owners')!
       ) as any,
-      wrong: string[] = [];
+      wrong: string[] = [],
+      unsent: string[] = [];
     let beforeTheCity = 0;
 
     if (page === null) {
-      return { wrong, beforeTheCity };
+      return { wrong, unsent, beforeTheCity };
     }
 
     page.playerWorld.entries().forEach((playerTile: any) => {
+      if (page.objects[playerTile.id()] === undefined) {
+        unsent.push(playerTile.id());
+
+        return;
+      }
+
       const tile = playerTile.tile(),
         holder = holderOf(tile),
         expected =
@@ -704,7 +716,27 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
       }
     });
 
-    return { wrong, beforeTheCity };
+    return { wrong, unsent, beforeTheCity };
+  },
+  // `held`, as `holders` found it, once two more turns have been played: a tile the page still doesn't have is wrong.
+  sentSince = async (
+    held: ReturnType<typeof holders>
+  ): Promise<ReturnType<typeof holders>> => {
+    const from = turns;
+
+    if (held.unsent.length > 0) {
+      await until(() => turns >= from + 2);
+
+      const page = pageNow();
+
+      held.wrong.push(
+        ...held.unsent
+          .filter((id) => page?.objects[id] === undefined)
+          .map((id) => `${id}: never sent`)
+      );
+    }
+
+    return held;
   },
   // The tiles of each rival city's territory, as the player last saw the city, that they have seen but the page doesn't
   //  have by the end (plugin-culture#4): what they come to see of it is sent as they see it, not once the city is next
@@ -901,7 +933,9 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
     let wrong: string[] = [];
 
     await until(() => {
-      ({ wrong } = holders());
+      const held = holders();
+
+      wrong = held.wrong.concat(held.unsent);
 
       return wrong.length === 0;
     }, 300);
@@ -1560,7 +1594,9 @@ new Game(
 
     writeFileSync(file, JSON.stringify(written));
 
-    report({
+    const held = scenario === 'ticked' ? holders() : null;
+
+    const result = {
       set: SET,
       offered: (offered.addOns ?? []).map(({ id }: { id: string }) => id),
       offeredFor:
@@ -1570,7 +1606,7 @@ new Game(
       territorySent: territorySent(),
       territorySentUnseen: territorySentUnseen(),
       territoryUnsent: territoryUnsent(),
-      holders: scenario === 'ticked' ? holders() : null,
+      holders: held,
       meetings: scenario === 'ticked' ? await meetings() : null,
       turnsPlayed: turns,
       players: defaultGame.players
@@ -1595,7 +1631,12 @@ new Game(
       borders: { ...borders, inPartnersLand: await inPartnersLand() },
       aiFailures,
       standing: standing(),
-    });
+    };
+
+    // Last, as the game plays on meanwhile.
+    report(
+      held === null ? result : { ...result, holders: await sentSince(held) }
+    );
 
     return;
   }
