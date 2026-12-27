@@ -25,10 +25,8 @@ const religionsOf = (game) => ({
             state.heldBeliefs().isHeld(belief) &&
             state.holds(state.majority(city), belief));
     },
-    holyCity: (city) => {
-        var _a, _b;
-        return (_b = (_a = (0, state_1.stateOf)(game)) === null || _a === void 0 ? void 0 : _a.founded().entries().some((founded) => founded.holyCity() === city)) !== null && _b !== void 0 ? _b : false;
-    },
+    // Not one a Great Prophet has extinguished.
+    holyCity: (city) => { var _a, _b; return ((_b = (_a = (0, state_1.stateOf)(game)) === null || _a === void 0 ? void 0 : _a.holyTo(city).length) !== null && _b !== void 0 ? _b : 0) > 0; },
 });
 exports.religionsOf = religionsOf;
 /**

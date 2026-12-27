@@ -49,11 +49,8 @@ export const religionsOf = (game: Game): Religions => ({
       state.holds(state.majority(city), belief)
     );
   },
-  holyCity: (city) =>
-    stateOf(game)
-      ?.founded()
-      .entries()
-      .some((founded) => founded.holyCity() === city) ?? false,
+  // Not one a Great Prophet has extinguished.
+  holyCity: (city) => (stateOf(game)?.holyTo(city).length ?? 0) > 0,
 });
 
 /**
