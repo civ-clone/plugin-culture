@@ -652,8 +652,11 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
   },
   // Who the page has holding each tile the player knows, against who does: the tiles it has wrong, and how many a rival
   //  holds through a city the page doesn't have, whose borders it draws before the city's found. A tile seen this moment
-  //  isn't on the page until the next patch: those it doesn't have yet are `unsent`, for `sentSince`.
-  holders = (): {
+  //  isn't on the page until the next patch: those it doesn't have yet are `unsent`, for `sentSince`. `among`: only the
+  //  player's tiles with these ids.
+  holders = (
+    among: Set<string> | null = null
+  ): {
     wrong: string[];
     unsent: string[];
     beforeTheCity: number;
@@ -673,6 +676,10 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
     }
 
     page.playerWorld.entries().forEach((playerTile: any) => {
+      if (among !== null && !among.has(playerTile.id())) {
+        return;
+      }
+
       if (page.objects[playerTile.id()] === undefined) {
         unsent.push(playerTile.id());
 
@@ -718,25 +725,24 @@ const receivers = new Map<string, (data: any, meta?: any) => void>(),
 
     return { wrong, unsent, beforeTheCity };
   },
-  // `held`, as `holders` found it, once two more turns have been played: a tile the page still doesn't have is wrong.
+  // `held`, as `holders` found it, once the tiles the page didn't have have reached it, each with who holds it: any that
+  //  hasn't two turns on is wrong.
   sentSince = async (
     held: ReturnType<typeof holders>
   ): Promise<ReturnType<typeof holders>> => {
-    const from = turns;
+    const from = turns,
+      waiting = new Set(held.unsent);
+    let late: string[] = [];
 
-    if (held.unsent.length > 0) {
-      await until(() => turns >= from + 2);
+    await until(() => {
+      const { unsent, wrong } = holders(waiting);
 
-      const page = pageNow();
+      late = wrong.concat(unsent.map((id) => `${id}: never sent`));
 
-      held.wrong.push(
-        ...held.unsent
-          .filter((id) => page?.objects[id] === undefined)
-          .map((id) => `${id}: never sent`)
-      );
-    }
+      return late.length === 0 || turns >= from + 2;
+    });
 
-    return held;
+    return { ...held, wrong: held.wrong.concat(late) };
   },
   // The tiles of each rival city's territory, as the player last saw the city, that they have seen but the page doesn't
   //  have by the end (plugin-culture#4): what they come to see of it is sent as they see it, not once the city is next
@@ -1374,7 +1380,8 @@ const changes = { captured: 0, destroyed: 0, transferred: 0 },
           : state
               .founded()
               .entries()
-              .filter((founded: any) => !founded.holyCity().destroyed())
+              // Not a city destroyed, nor one a Great Prophet has extinguished.
+              .filter((founded: any) => state.holyCityOf(founded) !== null)
               .map((founded: any) => holyCulture(founded.holyCity())),
     };
   },
@@ -1633,10 +1640,10 @@ new Game(
       standing: standing(),
     };
 
-    // Last, as the game plays on meanwhile.
-    report(
-      held === null ? result : { ...result, holders: await sentSince(held) }
-    );
+    // Last, and of the game as it was, as it plays on meanwhile.
+    const then = structuredClone(result);
+
+    report(held === null ? then : { ...then, holders: await sentSince(held) });
 
     return;
   }
