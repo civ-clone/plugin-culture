@@ -13,17 +13,24 @@ import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CityYield from '@civ-clone/core-city/Rules/Yield';
 import Culture from '@civ-clone/base-yield-culture/Culture';
+import FoundedReligion from '@civ-clone/core-religion/FoundedReligion';
 import Game from '@civ-clone/core-game/Game';
 import Generator from '@civ-clone/core-world-generator/Generator';
 import { Land } from '@civ-clone/core-terrain/Types';
 import Player from '@civ-clone/core-player/Player';
+import Religion from '@civ-clone/core-religion/Religion';
 import Shrine from '@civ-clone/religion/Shrine';
 import Temple from '@civ-clone/base-city-improvement-temple/Temple';
 import Terrain from '@civ-clone/core-terrain/Terrain';
 import World from '@civ-clone/core-world/World';
 import YieldValue from '@civ-clone/core-yield/Yield';
 import { expect } from 'chai';
-import register from '../registerRules';
+import register, { religionsOf } from '../registerRules';
+import registerReligion from '@civ-clone/religion/registerRules';
+import { stateOf } from '@civ-clone/religion/lib/state';
+
+class OurReligion extends Religion {}
+class TheirReligion extends Religion {}
 
 class Plains extends Land {}
 
@@ -134,5 +141,36 @@ describe('Culture and Religion together', (): void => {
     religions.holy.push(city);
     expect(culture()).to.equal(HOLY_CITY_CULTURE);
     expect(culture(other)).to.equal(0);
+  });
+
+  it('asks Religion which cities are holy: one until a Great Prophet extinguishes it', async (): Promise<void> => {
+    const { city, game, other } = await setUp();
+
+    registerReligion(game);
+
+    const state = stateOf(game)!,
+      found = (Type: typeof Religion, holy: City): FoundedReligion => {
+        const religion = new FoundedReligion(
+          Type,
+          new Player(game.rules),
+          holy,
+          1,
+          state.founded()
+        );
+
+        state.founded().register(religion);
+
+        return religion;
+      },
+      theirs = found(TheirReligion, city),
+      ours = found(OurReligion, other),
+      holy = (): boolean[] =>
+        [city, other].map((city) => religionsOf(game).holyCity(city));
+
+    expect(holy()).to.eql([true, true]);
+
+    state.extinguish(city, theirs, ours);
+
+    expect(holy()).to.eql([false, true]);
   });
 });
