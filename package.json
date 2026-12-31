@@ -33,6 +33,7 @@
     "@civ-clone/base-science-advance-plastics": "^0.1.0",
     "@civ-clone/base-strategy-terrain-work": "^0.1.5",
     "@civ-clone/base-terrain-feature": "^0.1.1",
+    "@civ-clone/base-territory": "^0.1.0",
     "@civ-clone/base-wonder-culture": "link:./packages/base-wonder-culture",
     "@civ-clone/base-yield-culture": "link:./packages/base-yield-culture",
     "@civ-clone/base-yield-faith": "github:civ-clone/plugin-religion#2b7668a0d236cb03c54e3744e072754b92e4ed36&path:/packages/base-yield-faith",

@@ -108,21 +108,9 @@ const found = (game, city) => {
 };
 exports.found = found;
 /**
- * `player` sees `tiles`, which its cities hold (plugin-culture#14), and the ring of tiles round them
- *  (web-renderer#2333): a player sees one tile past its borders, as in Civilization V. Only tiles not seen before are
- *  told of, each once. A player with no map, as the barbarians may be, sees none.
+ * What `player`'s cities hold, seen by them (plugin-culture#14) with the ring of tiles round it (web-renderer#2333): one
+ *  tile past its borders, as in Civilization V.
  */
-const reveal = (game, player, tiles) => {
-    const playerWorld = game.playerWorlds
-        .getBy('player', player)
-        .find((candidate) => candidate.player() === player);
-    if (playerWorld === undefined) {
-        return;
-    }
-    const seen = new Set(tiles.flatMap((tile) => [tile, ...tile.getNeighbours()])), unseen = Array.from(seen).filter((tile) => !playerWorld.includes(tile));
-    if (unseen.length > 0) {
-        playerWorld.register(...unseen);
-    }
-};
-exports.reveal = reveal;
+var territory_1 = require("@civ-clone/base-territory/territory");
+Object.defineProperty(exports, "reveal", { enumerable: true, get: function () { return territory_1.reveal; } });
 //# sourceMappingURL=borders.js.map

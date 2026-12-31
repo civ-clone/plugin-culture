@@ -1,5 +1,4 @@
 import City from '@civ-clone/core-city/City';
-import Player from '@civ-clone/core-player/Player';
 import Game from '@civ-clone/core-game/Game';
 import Tile from '@civ-clone/core-world/Tile';
 /**
@@ -37,12 +36,7 @@ export declare const nextTile: (game: Game, city: City) => Tile | null;
  */
 export declare const found: (game: Game, city: City) => void;
 /**
- * `player` sees `tiles`, which its cities hold (plugin-culture#14), and the ring of tiles round them
- *  (web-renderer#2333): a player sees one tile past its borders, as in Civilization V. Only tiles not seen before are
- *  told of, each once. A player with no map, as the barbarians may be, sees none.
+ * What `player`'s cities hold, seen by them (plugin-culture#14) with the ring of tiles round it (web-renderer#2333): one
+ *  tile past its borders, as in Civilization V.
  */
-export declare const reveal: (
-  game: Game,
-  player: Player,
-  tiles: Tile[]
-) => void;
+export { reveal } from '@civ-clone/base-territory/territory';

@@ -38,6 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = exports.canGrow = exports.requiresAdvance = exports.cultureWonders = void 0;
 const numbers_1 = require("./numbers");
+const territory_1 = require("@civ-clone/base-territory/territory");
 const borders_1 = require("./lib/borders");
 const BorderTileValue_1 = __importDefault(require("./Rules/BorderTileValue"));
 const huts_1 = require("./lib/huts");
@@ -129,21 +130,9 @@ const register = (game) => {
     //  city chooses another, as one a rival's unit stands on does: a city works only its player's territory, as in
     //  Civilization V. A citizen its rules make a specialist instead, for want of a tile, is Culture's doing, to be put
     //  back to work when its borders take in a tile (`workClaimed`).
-    releaseHeldTiles = () => game.workedTiles
-        .entries()
-        .filter((workedTile) => workedTile.tile() !== workedTile.city().tile() &&
-        owners.ownerOf(workedTile.tile()) !== workedTile.city().player())
-        .forEach((workedTile) => {
-        game.workedTiles.unregister(workedTile);
-        (0, specialists_1.forcing)(game, workedTile.city(), () => {
-            game.rules.process(TileReassigned_1.default, workedTile.city(), workedTile.tile());
-        });
-    }), 
-    // Has a city's tiles sent again: one taken takes its tiles, which stay its own, so nothing else says they're another
-    //  player's now.
-    changedHands = (city) => owners
-        .tilesOf(city)
-        .forEach((tile) => game.engine.emit('territory:changed', tile)), 
+    releaseHeldTiles = () => (0, territory_1.releaseLostTiles)(game, (city, tile) => (0, specialists_1.forcing)(game, city, () => {
+        game.rules.process(TileReassigned_1.default, city, tile);
+    })), 
     // A city that holds no tile holds its first: one founded before the game had territory, as one loaded from a save
     //  made before Culture was ticked would be, if a set could add it.
     ensureFounded = (city) => {
@@ -248,7 +237,7 @@ const register = (game) => {
     //  any of theirs. First, before a set's rules give its citizens tiles to work, so they can take the ones freed.
     new Captured_1.default('culture:city/captured/territory', new Priorities_1.High(), new Effect_1.default((city) => {
         releaseHeldTiles();
-        changedHands(city);
+        (0, territory_1.tellOfTiles)(game, city);
         // Its tiles are its new player's, on their map at once with those beside them: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
             (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
@@ -257,7 +246,7 @@ const register = (game) => {
     // And so does one that changes hands otherwise, in a civil war.
     new Transferred_1.default('culture:city/transferred/territory', new Priorities_1.High(), new Effect_1.default((city) => {
         releaseHeldTiles();
-        changedHands(city);
+        (0, territory_1.tellOfTiles)(game, city);
         // Its tiles are its new player's, on their map at once with those beside them: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
             (0, borders_1.reveal)(game, city.player(), owners.tilesOf(city));
@@ -301,7 +290,7 @@ const register = (game) => {
     new Created_2.default('culture:interaction/created/met', new Criterion_1.default((interaction) => interaction instanceof Contact_1.default), new Effect_1.default((interaction) => interaction
         .players()
         .flatMap((player) => game.cities.getByPlayer(player))
-        .forEach(changedHands))), 
+        .forEach((city) => (0, territory_1.tellOfTiles)(game, city)))), 
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
     new CanBeWorked_1.default('culture:city/can-be-worked/territory', new Effect_1.default((tile, city) => tile === city.tile() || owners.ownerOf(tile) === city.player())), 
     // No city is founded on a tile another player holds (civ-clone/web-renderer#1973): Settlers, a hut's tribe, and the
