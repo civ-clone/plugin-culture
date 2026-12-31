@@ -1,7 +1,6 @@
 import BorderTileValue from '../Rules/BorderTileValue';
 import { MAXIMUM_DISTANCE } from '../numbers';
 import City from '@civ-clone/core-city/City';
-import Player from '@civ-clone/core-player/Player';
 import Game from '@civ-clone/core-game/Game';
 import Tile from '@civ-clone/core-world/Tile';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
@@ -130,25 +129,7 @@ export const found = (game: Game, city: City): void => {
 };
 
 /**
- * `player` sees `tiles`, which its cities hold (plugin-culture#14), and the ring of tiles round them
- *  (web-renderer#2333): a player sees one tile past its borders, as in Civilization V. Only tiles not seen before are
- *  told of, each once. A player with no map, as the barbarians may be, sees none.
+ * What `player`'s cities hold, seen by them (plugin-culture#14) with the ring of tiles round it (web-renderer#2333): one
+ *  tile past its borders, as in Civilization V.
  */
-export const reveal = (game: Game, player: Player, tiles: Tile[]): void => {
-  const playerWorld = game.playerWorlds
-    .getBy('player', player)
-    .find((candidate) => candidate.player() === player);
-
-  if (playerWorld === undefined) {
-    return;
-  }
-
-  const seen = new Set<Tile>(
-      tiles.flatMap((tile) => [tile, ...tile.getNeighbours()])
-    ),
-    unseen = Array.from(seen).filter((tile) => !playerWorld.includes(tile));
-
-  if (unseen.length > 0) {
-    playerWorld.register(...unseen);
-  }
-};
+export { reveal } from '@civ-clone/base-territory/territory';

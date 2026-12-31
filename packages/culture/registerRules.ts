@@ -20,6 +20,10 @@ import {
   UNIVERSITY_CULTURE,
   WONDER_CULTURE,
 } from './numbers';
+import {
+  releaseLostTiles,
+  tellOfTiles,
+} from '@civ-clone/base-territory/territory';
 import { found, frontier, reveal, nextTile, yieldValue } from './lib/borders';
 import BorderTileValue from './Rules/BorderTileValue';
 import { opening, openHuts, outcomes } from './lib/huts';
@@ -175,30 +179,11 @@ export const register = (game: Game): void => {
     //  Civilization V. A citizen its rules make a specialist instead, for want of a tile, is Culture's doing, to be put
     //  back to work when its borders take in a tile (`workClaimed`).
     releaseHeldTiles = (): void =>
-      game.workedTiles
-        .entries()
-        .filter(
-          (workedTile): boolean =>
-            workedTile.tile() !== workedTile.city().tile() &&
-            owners.ownerOf(workedTile.tile()) !== workedTile.city().player()
-        )
-        .forEach((workedTile): void => {
-          game.workedTiles.unregister(workedTile);
-
-          forcing(game, workedTile.city(), (): void => {
-            game.rules.process(
-              TileReassigned,
-              workedTile.city(),
-              workedTile.tile()
-            );
-          });
-        }),
-    // Has a city's tiles sent again: one taken takes its tiles, which stay its own, so nothing else says they're another
-    //  player's now.
-    changedHands = (city: City): void =>
-      owners
-        .tilesOf(city)
-        .forEach((tile) => game.engine.emit('territory:changed', tile)),
+      releaseLostTiles(game, (city, tile): void =>
+        forcing(game, city, (): void => {
+          game.rules.process(TileReassigned, city, tile);
+        })
+      ),
     // A city that holds no tile holds its first: one founded before the game had territory, as one loaded from a save
     //  made before Culture was ticked would be, if a set could add it.
     ensureFounded = (city: City): void => {
@@ -376,7 +361,7 @@ export const register = (game: Game): void => {
       new High(),
       new Effect((city: City): void => {
         releaseHeldTiles();
-        changedHands(city);
+        tellOfTiles(game, city);
         // Its tiles are its new player's, on their map at once with those beside them: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
           reveal(game, city.player(), owners.tilesOf(city));
@@ -389,7 +374,7 @@ export const register = (game: Game): void => {
       new High(),
       new Effect((city: City): void => {
         releaseHeldTiles();
-        changedHands(city);
+        tellOfTiles(game, city);
         // Its tiles are its new player's, on their map at once with those beside them: before the set's rules give its citizens tiles.
         if (!city.destroyed()) {
           reveal(game, city.player(), owners.tilesOf(city));
@@ -463,7 +448,7 @@ export const register = (game: Game): void => {
         interaction
           .players()
           .flatMap((player) => game.cities.getByPlayer(player))
-          .forEach(changedHands)
+          .forEach((city) => tellOfTiles(game, city))
       )
     ),
     // A city works only tiles its player holds, any of its cities' (Civilization V), and its own.
